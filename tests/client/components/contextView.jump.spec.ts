@@ -635,6 +635,39 @@ describe('ContextView — interactions', () => {
     await m.unmount()
   })
 
+  test('a tool calls row locates its result in the browser', async () => {
+    const m = await mountRich('sv-toolcall-locate')
+    const rows = queryAll(m.container, '.lc-tc-rowbtn')
+    assert.equal(rows.length, 1)
+    await click(rows[0])
+    await flush()
+    assert.equal(pickValue(m), '4')
+    assert.ok(text(query(m.container, '.lc-br-elem-on')).includes('file output'))
+    await m.unmount()
+  })
+
+  test('a tool calls row of an archived call only jumps to a step that still holds it', async () => {
+    const archived = (gone: number): ContextTimeline => richTimeline({
+      nodes: richTimeline().nodes.filter(node => node.seq !== 3),
+      archive: [{ seq: 3, cat: 'tool', tokens: 30, tool: 'bash', text: 'file output', time: T0 + 2000, gone }],
+    })
+    const keptView = makeView(new TestClientCtx())
+    const kept = await mount(h(keptView, { sessionId: 'sv-toolcall-gone', useProjection: projectionsFor(archived(5)) }))
+    await click(query(kept.container, '.lc-tc-rowbtn'))
+    await flush()
+    assert.equal(pickValue(kept), '4', 'the step whose context still carries the result')
+    assert.ok(text(query(kept.container, '.lc-br-elem-on')).includes('file output'))
+    await kept.unmount()
+
+    const droppedView = makeView(new TestClientCtx())
+    const dropped = await mount(h(droppedView, { sessionId: 'sv-toolcall-dropped', useProjection: projectionsFor(archived(4)) }))
+    const before = pickValue(dropped)
+    await click(query(dropped.container, '.lc-tc-rowbtn'))
+    await flush()
+    assert.equal(pickValue(dropped), before, 'a call no step can show leaves the browser where it was')
+    await dropped.unmount()
+  })
+
   test('category hover links the composition legend, browser rows, timeline segments, and detail chips', async () => {
     const m = await mountRich('sv-link-timeline')
     const comp = queryAll(m.container, '.lc-card').find(c => text(c).includes(DICT_EN['overview.title']))

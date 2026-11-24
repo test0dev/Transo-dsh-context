@@ -439,6 +439,7 @@ export interface SessionCostUsage {
 export interface SurfaceNode {
   seq: number
   time?: number
+  start?: number
   cat: Category
   tokens: number
   reasoning?: number

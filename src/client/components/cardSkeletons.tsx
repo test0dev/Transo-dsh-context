@@ -1,14 +1,16 @@
 import type { ReactElement } from 'react'
-import { IconApi, IconBrowse, IconFlatList, IconWorkspaceTree } from '../primitives'
+import { IconApi, IconBrowse, IconFlatList, IconGauge, IconWorkspaceTree } from '../primitives'
 import type { ViewKit } from '../viewkit'
 import { EVENT_FILTERS, eventFilterLabelOf } from './events'
 import { LoadingLane, SkeletonRows } from './skeleton'
+import { TOOL_CALL_SORTS } from '../toolCalls'
 
 export interface CardSkeletons {
   Browser: () => ReactElement
   Events: () => ReactElement
   Files: () => ReactElement
   Commands: () => ReactElement
+  Tools: () => ReactElement
 }
 
 const FILE_KINDS = ['all', 'read', 'write', 'search', 'image'] as const
@@ -106,5 +108,22 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
       </div>
     )
   }
-  return { Browser, Events, Files, Commands }
+  function Tools(): ReactElement {
+    return (
+      <div className="lc-card lc-tc-card lc-col flex-1 min-w-[min(360px,100%)]">
+        <div className="lc-card-title">
+          <span className="lc-card-title-text">
+            <IconGauge size={14} />
+            {t('tc.title')}
+          </span>
+          <span className="lc-card-sub">{t('tc.calls', { n: 0 })}</span>
+          <div className="lc-gran">
+            {TOOL_CALL_SORTS.map(k => <span key={k} className="lc-gran-btn">{t('tc.sort.' + k)}</span>)}
+          </div>
+        </div>
+        <LoadingLane className="lc-tc-lane" />
+      </div>
+    )
+  }
+  return { Browser, Events, Files, Commands, Tools }
 }

@@ -13,6 +13,7 @@ import { withCost, type CostSource } from './cost'
 const surfaceNodeSchema = z.object({
   seq: z.number().int().nonnegative(),
   time: z.number().optional(),
+  start: z.number().optional(),
   cat: z.enum(['user', 'inject', 'skill', 'assistant', 'tool']),
   tokens: z.number().int().nonnegative(),
   reasoning: z.number().int().nonnegative().optional(),

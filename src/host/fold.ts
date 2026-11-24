@@ -201,6 +201,7 @@ function applySurface(
     const toolEntry = typeof srcId === 'string' && Object.hasOwn(st.callNames, srcId) ? st.callNames[srcId] : undefined
     if (toolEntry !== undefined) {
       node.tool = toolEntry.name
+      node.start = toolEntry.start
       if (toolEntry.transport !== true) {
         const timing = ensureTiming(st)
         const dur = durOf(toolEntry.start, ev.time)

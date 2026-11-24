@@ -88,12 +88,14 @@ describe('assistant reasoning accounting', () => {
 describe('applySurface tool/result branch', () => {
   test('a source callId armed by tool/call names the node, is consumed, and leaves other pending calls armed', () => {
     const { state } = driveTimeline([
-      toolCall(1, { callId: 'c1', name: 'bash' }),
+      toolCall(1, { callId: 'c1', name: 'bash', time: 1_000 }),
       toolCall(2, { callId: 'c2', name: 'read' }),
-      toolResult(3, { callId: 'c1', content: text('ok') }),
+      toolResult(3, { callId: 'c1', content: text('ok'), time: 3_000 }),
     ])
     const node = state.surface.at(-1)
     assert.equal(node?.tool, 'bash')
+    assert.equal(node?.start, 1_000, 'the result node carries its call time')
+    assert.equal(node?.time, 3_000)
     assert.equal(node?.err, undefined, 'no error flag without the message mark')
     assert.deepEqual(Object.keys(state.callNames), ['c2'], 'the consumed entry leaves the persisted map')
     assert.equal(state.callNames.c2?.name, 'read', 'the unanswered call stays armed')
@@ -102,6 +104,7 @@ describe('applySurface tool/result branch', () => {
   test('an untraced result with an unknown or missing source callId pairs nothing and leaves callNames untouched', () => {
     const unknown = driveTimeline([toolResult(1, { callId: 'ghost', content: text('ok') })]).state
     assert.equal(unknown.surface.at(-1)?.tool, undefined)
+    assert.equal(unknown.surface.at(-1)?.start, undefined, 'an unpaired result carries no call start')
     assert.deepEqual(unknown.callNames, {})
     const ev: TimelineEvent = {
       type: 'tool/result', seq: 2, time: at(),

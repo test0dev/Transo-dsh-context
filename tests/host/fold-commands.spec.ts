@@ -572,6 +572,7 @@ describe('head-only retention (issue #217)', () => {
     for (const node of state.surface) {
       assert.equal('text' in node, false)
       assert.equal('time' in node, false)
+      assert.equal('start' in node, false, 'the tool call start is serve-time only')
       assert.equal('form' in node, false)
       assert.equal('skill' in node, false)
       assert.equal('calls' in node, false)

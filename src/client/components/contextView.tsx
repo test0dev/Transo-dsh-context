@@ -36,6 +36,7 @@ import { makeFileCard } from './fileCard'
 import type { FileFilter } from './fileCard'
 import { makeCardSkeletons } from './cardSkeletons'
 import { makeCommandPanel } from './commandPanel'
+import { makeToolCallPanel } from './toolCallPanel'
 import { makeCommandPager } from '../commandPages'
 import { useCommandLog } from './useCommandLog'
 import { tallyEntriesOf } from '../tallySort'
@@ -121,6 +122,7 @@ export function makeContextView(
   const EventList = makeEventList(kit)
   const FileCard = makeFileCard(kit, settings)
   const CommandPanel = makeCommandPanel(kit)
+  const ToolCallPanel = makeToolCallPanel(kit)
   const StatsContext = makeStatsContext(kit, makeSubagentCost(ctx, heads))
   const StatsTiming = makeStatsTiming(kit, Donut)
   const StatsTokens = makeStatsTokens(kit, Donut)
@@ -277,6 +279,7 @@ export function makeContextView(
 
     const [belowFoldRef, belowFoldMounted] = useLazyMount(filterFocus !== null || eventsFocus > 0)
     const [cmdsRef, cmdsMounted] = useLazyMount(commandFocus !== null || commandReveal > 0)
+    const [toolCallsRef, toolCallsMounted] = useLazyMount()
     const [browserRef, browserMounted] = useLazyMount()
 
     useEffect(() => {
@@ -290,8 +293,8 @@ export function makeContextView(
       ensurePart('events')
     }, [belowFoldMounted, source.detailState, ensurePart])
     useEffect(() => {
-      if (browserMounted) ensurePart('nodes')
-    }, [browserMounted, ensurePart])
+      if (browserMounted || toolCallsMounted) ensurePart('nodes')
+    }, [browserMounted, toolCallsMounted, ensurePart])
     useEffect(() => {
       if (cmdsMounted) ensurePart('commands')
     }, [cmdsMounted, ensurePart])
@@ -569,15 +572,18 @@ export function makeContextView(
       if (step === null) return
       setNodeFocus({ step, key: 'n' + String(seq), cat: 'tool' })
     }, [requests])
-    const locateCommand = useCallback((rec: Command): void => {
-      const seq = commandSurfaceSeqOf(rec)
-      /* v8 ignore next 1 */
-      if (seq === undefined) return
-      const step = locateStepOf(requests, seq, rec.gone)
+    const revealNodeAt = useCallback((seq: number, gone?: number): void => {
+      const step = locateStepOf(requests, seq, gone)
       if (step === null) return
       setNodeFocus({ step, key: 'n' + String(seq), cat: 'tool' })
       revealBrowserIfOffscreen(rootRef.current)
     }, [requests])
+    const locateCommand = useCallback((rec: Command): void => {
+      const seq = commandSurfaceSeqOf(rec)
+      /* v8 ignore next 1 */
+      if (seq === undefined) return
+      revealNodeAt(seq, rec.gone)
+    }, [revealNodeAt])
     const locateNode = useCallback((node: SurfaceNode, isResponse: boolean): void => {
       /* v8 ignore next 1 */
       if (activeReq === null) return
@@ -933,6 +939,15 @@ export function makeContextView(
               focusProgram={commandFocus} onFocusProgramHandled={clearCommandFocus}
               state={source.detailState} onRetry={source.retryDetail} />
           ) : <Skeletons.Commands />}
+        </div>
+
+        <div className="lc-cols" ref={toolCallsRef}>
+          {toolCallsMounted ? (
+            <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests}
+              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined}
+              onLocate={revealNodeAt}
+              state={source.detailState} onRetry={source.retryDetail} />
+          ) : <Skeletons.Tools />}
         </div>
 
         {inSidebar ? (

@@ -644,19 +644,20 @@ describe('ContextView below-fold lazy mount', () => {
       useChat: (selector => selector({ legacy: { nodes: [] } })) as UseChatLike,
     }))
     try {
-      assert.equal(queryAll(m.container, '.lc-loading-lane').length, 3, 'the three cards reserve their bodies')
+      assert.equal(queryAll(m.container, '.lc-loading-lane').length, 4, 'the four cards reserve their bodies')
       assert.equal(queryAll(m.container, '.lc-events').length, 0)
       assert.equal(queryAll(m.container, '.lc-fa-list').length, 0)
       await act(async () => {
         for (const callback of observer.callbacks) callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
       })
-      assert.equal(idle.length, 3)
+      assert.equal(idle.length, 4)
       await act(async () => { for (const run of idle) run() })
       await flush()
       assert.equal(queryAll(m.container, '.lc-loading-lane').length, 0)
       assert.equal(queryAll(m.container, '.lc-events').length, 1)
       assert.equal(queryAll(m.container, '.lc-fa-list').length, 1)
       assert.equal(queryAll(m.container, '.lc-cmd-card').length, 1)
+      assert.equal(queryAll(m.container, '.lc-tc-card').length, 1)
 
       await m.unmount()
       const second = await mount(h(View, {
