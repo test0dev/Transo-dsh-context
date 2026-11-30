@@ -77,12 +77,12 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
       setQuery(name)
     }
 
-    const rowOf = (row: ToolCallRow): ReactElement => {
+    const rowOf = (row: ToolCallRow, index: number): ReactElement => {
       const step = row.turn !== undefined && row.step !== undefined
         ? t('browser.stepAt', { t: row.turn, s: row.step })
         : '—'
       return (
-        <div key={row.seq} className="lc-tc-row" ref={scope.measure(String(row.seq))}>
+        <div key={row.seq} className={'lc-tc-row' + (index % 2 === 0 ? ' lc-tc-row-alt' : '')} ref={scope.measure(String(row.seq))}>
           <button
             type="button"
             className="lc-tc-rowbtn"
@@ -156,7 +156,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
                   {scope.topPad > 0
                     ? <div className="lc-row-pad" style={{ height: scope.topPad }} aria-hidden="true" />
                     : null}
-                  {shown.slice(scope.from, scope.to + 1).map(rowOf)}
+                  {shown.slice(scope.from, scope.to + 1).map((row, i) => rowOf(row, scope.from + i))}
                   {scope.bottomPad > 0
                     ? <div className="lc-row-pad" style={{ height: scope.bottomPad }} aria-hidden="true" />
                     : null}
