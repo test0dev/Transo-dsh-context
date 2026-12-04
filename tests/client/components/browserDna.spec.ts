@@ -70,6 +70,23 @@ describe('ContextBrowser DNA mode and the open-category bar pin', () => {
     await m.unmount()
   })
 
+  test('DNA mode lists every system version as its own row, newest first', async () => {
+    const data = tl({
+      current: { system: 30, tools: 0, user: 0, inject: 0, skill: 0, assistant: 0, tool: 0, total: 30 },
+      systems: [
+        { seq: 2, time: 2, tokens: 10 },
+        { seq: 3, time: 3, tokens: 20 },
+      ],
+    })
+    const m = await mount(h(Browser, props({ data, dna: true, onDnaChange: () => {} })))
+    const rows = flatRows(m).filter(row => text(row).includes('System Prompt'))
+    assert.equal(rows.length, 2)
+    assert.deepEqual(rows.map(row => text(query(row, '.lc-br-tokens'))), ['≈20', '≈10'])
+    assert.ok(text(rows[0]).includes('v2'))
+    assert.ok(text(rows[1]).includes('v1'))
+    await m.unmount()
+  })
+
   test('the toggle redraws the composition bar as one band per item, in prompt order', async () => {    const m = await mount(h(Browser, props({ data: dnaData, headers: dnaHeaders })))
     const normal = bands(m).map(seg => seg.style.width)
     assert.deepEqual(normal, [100, 75, 20, 10, 40, 30].map(v => `${v / 275 * 100}%`))
@@ -622,10 +639,14 @@ describe('ContextBrowser windowing', () => {
       await until(() => queryAll(m.container, '.lc-br-elem-row').length > 8, 'the tool list renders')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 500, 'tool rows are windowed')
       const first = query<HTMLElement>(m.container, '.lc-br-elem-row')
-      first.focus()
-      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      await act(async () => {
+        first.focus()
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      })
       await until(() => focusedKey() === 'tool:tool-499', 'End reaches and focuses the last tool')
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+      })
       await until(() => focusedKey() === 'tool:tool-000', 'Home returns focus to the first tool')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 500)
       await m.unmount()
@@ -669,10 +690,14 @@ describe('ContextBrowser windowing', () => {
       await until(() => queryAll(m.container, '.lc-br-flat > [data-lc-key]').length < 2_000, 'feed windowed')
       const stops = queryAll<HTMLElement>(m.container, '.lc-br-elem-row').filter(row => row.tabIndex === 0)
       assert.equal(stops.length, 1, 'one tab stop for the flat feed')
-      stops[0].focus()
-      stops[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      await act(async () => {
+        stops[0].focus()
+        stops[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      })
       await until(() => focusedKey() === 'n1', 'End reaches and focuses the oldest message')
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+      })
       await until(() => focusedKey() === 'n2000', 'Home returns focus to the newest message')
       await m.unmount()
     } finally {
