@@ -60,6 +60,7 @@ A DeepSeek Harness plugin for context insight, actions, and management.
   ### File Size
   
   - Every source and test file stays under 1000 lines.
+  - In CSS files, 1. skip all blank lines, 2. one line for the whole rule to avoid line breaks for blocks.
 
   ### Memory and Performance
   - Carefully follow every instructions in `docs/host-client-principles.md`.
@@ -70,7 +71,7 @@ A DeepSeek Harness plugin for context insight, actions, and management.
 Complete ALL of these before ANY commit:
 
 - Close out the to-do list, ensuring every item is completed, cleaned up or explicitly closed.
-- Review the full diff independently: every change necessary, correct, and not over-engineered.
+- Review the full diff independently FIRST: every change necessary, correct, and not over-engineered.
 - Clean up generated temporary files and temporary or unhelpful comments.
 - Load the [code-review](https://github.com/mattpocock/skills/blob/main/skills/engineering/code-review/SKILL.md) skill, run it to review all the changes.
   - Replace the "Under 400 words" with "Under 1000 words" in the prompt for subagents. 
