@@ -56,6 +56,7 @@ A DeepSeek Harness plugin for context insight, actions, and management.
   
   - Create them only in `./.tmp`.
   - Delete them immediately after use.
+  - Name the temp files with date and time, eg. "20261208-1230-...."
   
   ### File Size
   
@@ -134,7 +135,7 @@ Complete ALL of these before ANY commit:
 ## Docs
 - `docs` directory contains only end-user faced documents.
 - `docs/social-preview.png` (GitHub social preview) must be exactly **1280 × 640 pixels**.
-- `README.md` images must use external URLs so they render on both GitHub and NPM — put the file in `docs/` and embed it as `![alt](https://raw.githubusercontent.com/bowenliang123/dsh-context/main/docs/<image>.png)`.
+- `README.md` images must use external URLs so they render on both GitHub and NPM — put the file in `docs/` and embed it as `![alt](https://cdn.jsdelivr.net/gh/bowenliang123/dsh-context@main/docs/<image>.png)`.
 
 ## Git
 - When asked to commit, please commit the possibly mixed changes separately for each task or purpose.

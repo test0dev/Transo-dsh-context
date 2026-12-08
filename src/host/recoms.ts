@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { homedir } from 'node:os'
-import { DEFAULT_RECOM, RECOM_DATA_MIRROR_URL, RECOM_DATA_URL, recomsOfPayload, type Recom, type RecomsRead } from '../shared/recoms'
+import { DEFAULT_RECOM, RECOM_CDN_URL, RECOM_DATA_URL, recomsOfPayload, type Recom, type RecomsRead } from '../shared/recoms'
 import { mountPostRoute, reply } from './postRoute'
 import { asRecord } from './record'
 import { NODE_FILE_IO, storagePathOf, type FileIo } from './storage'
@@ -19,7 +19,9 @@ const RECOM_FAILURE_BACKOFF_MS = 30_000
 
 const CACHE_READ_ATTEMPTS = 2
 
-const FETCH_TIMEOUT_MS = 5_000
+const RECOM_CDN_TIMEOUT_MS = 5_000
+
+const RECOM_RAW_TIMEOUT_MS = 1_800
 
 export type RecomCacheIo = FileIo
 
@@ -54,16 +56,16 @@ export function setRecomFetcher(next: RecomFetcher | null): void {
   fetcher = next ?? defaultFetcher
 }
 
-export async function readRecoms(): Promise<RecomsRead> {
-  for (const url of [RECOM_DATA_URL, RECOM_DATA_MIRROR_URL]) {
+export async function readRecoms(): Promise<RecomsRead & { sourceUrl?: string }> {
+  for (const [url, timeoutMs] of [[RECOM_CDN_URL, RECOM_CDN_TIMEOUT_MS], [RECOM_DATA_URL, RECOM_RAW_TIMEOUT_MS]] as const) {
     try {
       const response = await fetcher(url, {
         headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       })
       if (!response.ok) continue
       const recoms = recomsOfPayload(await response.json())
-      if (recoms.length > 0) return { recoms, degraded: false }
+      if (recoms.length > 0) return { recoms, degraded: false, sourceUrl: url }
     } catch {
     }
   }
@@ -75,6 +77,7 @@ export interface RecomChannelOptions {
   now?: () => number
   cachePath?: string | null
   cacheIo?: RecomCacheIo
+  warm?: boolean
 }
 
 export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {}): void {
@@ -93,17 +96,22 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
     return age <= RECOM_MAX_AGE_MS && age >= -ttlMs
   }
 
-  const loadCache = async (): Promise<CachedRecoms | null> => {
-    cacheLoaded = true
-    if (cachePath === null) return null
+  const loadCache = async (lateLatch = false): Promise<CachedRecoms | null> => {
+    if (!lateLatch) cacheLoaded = true
+    if (cachePath === null) {
+      cacheLoaded = true
+      return null
+    }
     let text: string
     try {
       cacheReads++
       text = await cacheIo.read(cachePath)
     } catch {
-      if (cacheReads < CACHE_READ_ATTEMPTS) cacheLoaded = false
+      if (cacheReads >= CACHE_READ_ATTEMPTS) cacheLoaded = true
+      else if (!lateLatch) cacheLoaded = false
       return null
     }
+    cacheLoaded = true
     try {
       const entry = cachedRecomsOf(JSON.parse(text))
       if (entry === null || !withinMaxAge(entry)) return null
@@ -114,10 +122,10 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
     }
   }
 
-  const saveCache = async (recoms: Recom[], fetchedAt: number): Promise<void> => {
+  const saveCache = async (recoms: Recom[], fetchedAt: number, sourceUrl?: string): Promise<void> => {
     if (cachePath === null) return
     try {
-      await cacheIo.write(cachePath, JSON.stringify({ format: RECOM_CACHE_FORMAT, fetchedAt, recoms }))
+      await cacheIo.write(cachePath, JSON.stringify({ format: RECOM_CACHE_FORMAT, fetchedAt, recoms, sourceUrl }, null, 2))
     } catch {
     }
   }
@@ -128,13 +136,13 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
       if (!read.degraded) {
         slot = { read, at: now() }
         cached = { recoms: read.recoms, fetchedAt: slot.at }
-        void saveCache(read.recoms, slot.at)
+        void saveCache(read.recoms, slot.at, read.sourceUrl)
         return read
       }
       const remembered = cached !== null && withinMaxAge(cached) ? cached : null
       const fallback: RecomsRead = remembered === null
         ? read
-        : { recoms: remembered.recoms, degraded: true }
+        : { recoms: remembered.recoms, degraded: now() - remembered.fetchedAt >= ttlMs }
       slot = { read: fallback, at: now() }
       return fallback
     } finally {
@@ -142,8 +150,8 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
     }
   }
 
-  const readCached = async (): Promise<RecomsRead | null> => {
-    const entry = await loadCache()
+  const readCached = async (lateLatch = false): Promise<RecomsRead | null> => {
+    const entry = await loadCache(lateLatch)
     if (entry === null) return null
     const read: RecomsRead = { recoms: entry.recoms, degraded: now() - entry.fetchedAt >= ttlMs }
     if (slot === null) {
@@ -153,22 +161,26 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
     return read
   }
 
+  const readOrRefresh = async (lateLatch = false): Promise<RecomsRead> => {
+    if (slot !== null && now() - slot.at < (slot.read.degraded ? RECOM_FAILURE_BACKOFF_MS : ttlMs)) return slot.read
+    if (!cacheLoaded) {
+      const cachedRead = await readCached(lateLatch)
+      if (cachedRead !== null) return cachedRead
+    }
+    inflight ??= load()
+    return inflight
+  }
+
   mountPostRoute({
     ctx,
     deps: ['connection'],
     path: RECOM_ROUTE,
     label: 'dsh-context: recom route',
     handler: () => async (): Promise<Response> => {
-      if (slot !== null && now() - slot.at < (slot.read.degraded ? RECOM_FAILURE_BACKOFF_MS : ttlMs)) {
-        return reply({ ok: true, value: slot.read.recoms, degraded: slot.read.degraded })
-      }
-      if (!cacheLoaded) {
-        const cachedRead = await readCached()
-        if (cachedRead !== null) return reply({ ok: true, value: cachedRead.recoms, degraded: cachedRead.degraded })
-      }
-      inflight ??= load()
-      const read = await inflight
+      const read = await readOrRefresh()
       return reply({ ok: true, value: read.recoms, degraded: read.degraded })
     },
   })
+
+  if (options.warm === true) void readOrRefresh(true)
 }
