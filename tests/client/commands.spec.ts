@@ -11,6 +11,7 @@ import { modalStoreOf, takePendingConsume } from '../../src/client/modalStore'
 import { type InputTriggersFace } from '../../src/client/services'
 import { asClientCtx, TestClientCtx } from './helpers/harness'
 import { makeKit, surfaceNodeAt } from './helpers/kit'
+import { jsonReply } from './helpers/fetch'
 import { grammarOfTool, highlightRuns } from '../../src/client/commandHighlight'
 import { disposeRetention } from '../../src/client/retention'
 import { type CodeHighlighter, type HighlightSpan } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -297,16 +298,14 @@ function setup(): { ctx: TestClientCtx; inputTriggers: TestInputTriggers; source
 }
 
 describe('registerContextCommand', () => {
-  test('without the input-triggers service nothing registers and disposal is safe', () => {
-    const ctx = new TestClientCtx()
-    registerContextCommand(asClientCtx(ctx), makeKit())
-    ctx.dispose()
-  })
-
-  test('a service provided with a foreign shape registers nothing', () => {
-    const ctx = new TestClientCtx({ services: { inputTriggers: { registerSource: 42 } } })
-    registerContextCommand(asClientCtx(ctx), makeKit())
-    ctx.dispose()
+  test('without the service or with a foreign shape nothing registers and disposal is safe', () => {
+    for (const ctx of [
+      new TestClientCtx(),
+      new TestClientCtx({ services: { inputTriggers: { registerSource: 42 } } }),
+    ]) {
+      registerContextCommand(asClientCtx(ctx), makeKit())
+      ctx.dispose()
+    }
   })
 
   test('with the service it registers one "/" source named context at order 1', () => {
@@ -486,7 +485,7 @@ function stubFetch(outcome: (call: Call) => unknown): Call[] {
 }
 
 function envelope(value: unknown, status = 200): { ok: boolean; status: number; json: () => Promise<unknown> } {
-  return { ok: status === 200, status, json: async () => ({ ok: true, value }) }
+  return jsonReply({ ok: true, value }, status)
 }
 
 const decodeNumber = (value: unknown): number | null => (typeof value === 'number' ? value : null)
@@ -693,10 +692,17 @@ describe('briefOf inputs', () => {
     assert.deepEqual(briefOf(tail, tailRequests, 1)?.inputs.map(n => n.seq), [4], 'the scan stops at the request seq even past the node tail')
   })
 
-  test('a turn start and a missing previous turn field both yield no inputs row; requests without turn fields share the default turn', () => {
+  test('a turn start without skills and a missing previous turn field both yield no inputs row; requests without turn fields share the default turn', () => {
     assert.deepEqual(briefOf([surfaceNodeAt(4, { cat: 'tool' }), surfaceNodeAt(5)], [req(3, { turn: 1 }), req(7, { turn: 2 })], 1)?.inputs, [])
     assert.deepEqual(briefOf([], [req(3), req(7, { turn: 2 })], 1)?.inputs, [])
     assert.deepEqual(briefOf([surfaceNodeAt(4, { cat: 'tool' })], [req(3), req(7)], 1)?.inputs.map(n => n.seq), [4])
+  })
+
+  test('a leading request window keeps only skills belonging to its first step', () => {
+    const direct = [surfaceNodeAt(1), surfaceNodeAt(2, { cat: 'skill' }), surfaceNodeAt(3, { cat: 'assistant' })]
+    assert.deepEqual(briefOf(direct, [req(3, { turn: 1 })], 0)?.inputs.map(n => n.seq), [2])
+    const midTurn = [...direct, surfaceNodeAt(4, { cat: 'tool' }), surfaceNodeAt(5, { cat: 'assistant' })]
+    assert.deepEqual(briefOf(midTurn, [req(5, { turn: 1 })], 0)?.inputs, [])
   })
 })
 })

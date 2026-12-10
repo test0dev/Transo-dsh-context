@@ -156,9 +156,11 @@ function recentPartOf(state: TimelineState, tail: number): RecentFacts {
 }
 
 function briefNodeFactsOf(node: SurfaceNode): BriefNodeFacts {
-  const tag = node.tool ?? node.skill ?? node.name
+  const skill = node.cat === 'skill' ? node.skill : undefined
+  const tag = skill !== undefined ? node.tool ?? 'skill' : node.tool ?? node.skill ?? node.name
     ?? (node.calls !== undefined && node.calls.length > 0 ? node.calls.join(' › ') : undefined)
-  const text = node.text === undefined || node.text === '' ? undefined : node.text.slice(0, BRIEF_TEXT_MAX)
+  const preview = skill ?? node.text
+  const text = preview === undefined || preview === '' ? undefined : preview.slice(0, BRIEF_TEXT_MAX)
   return {
     seq: node.seq,
     cat: node.cat,

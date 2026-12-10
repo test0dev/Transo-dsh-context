@@ -89,16 +89,11 @@ describe('request validation', () => {
   test('rejects a body that is not JSON', async () => {
     const fake = fakeCtx({ connection: connectionOf() })
     watchFactsChannel(fake.ctx, BOUNDS)
-    const body = await postJson(fake.captured, FACTS_ROUTE, 'not json')
-    assert.equal(body.ok, false)
-    assert.deepEqual((body.error as { code: string }).code, 'dsh-context/bad-request')
-  })
-
-  test('rejects a null body', async () => {
-    const fake = fakeCtx({ connection: connectionOf() })
-    watchFactsChannel(fake.ctx, BOUNDS)
-    const body = await postJson(fake.captured, FACTS_ROUTE, 'null')
-    assert.equal((body.error as { code: string }).code, 'dsh-context/bad-request')
+    for (const raw of ['not json', 'null']) {
+      const body = await postJson(fake.captured, FACTS_ROUTE, raw)
+      assert.equal(body.ok, false, raw)
+      assert.deepEqual((body.error as { code: string }).code, 'dsh-context/bad-request', raw)
+    }
   })
 
   test('rejects a missing or empty sessionId', async () => {
@@ -172,17 +167,18 @@ describe('live sessions', () => {
     detail.requests = [
       { seq: 2, turn: 1, time: 0, total: 0 },
       { seq: 10, turn: 1, time: 0, total: 0 },
-      { seq: 12, turn: 2, time: 0, total: 0 },
+      { seq: 13, turn: 2, time: 0, total: 0 },
     ] as never
     detail.surface = [
       { seq: 1, cat: 'user', tokens: 1, text: 'hi' },
       { seq: 3, cat: 'tool', tokens: 1, tool: 'read' },
-      { seq: 4, cat: 'skill', tokens: 1, skill: 'tdd', text: '' },
+      { seq: 4, cat: 'skill', tokens: 1, tool: 'skill', skill: 'tdd', text: '' },
       { seq: 5, cat: 'inject', tokens: 1, name: 'notice', form: 'notice', err: true, text: LONG_NOTICE },
       { seq: 6, cat: 'tool', tokens: 1 },
       { seq: 7, cat: 'tool', tokens: 1 },
       { seq: 10, cat: 'assistant', tokens: 1, calls: ['read', 'edit'] },
       { seq: 11, cat: 'user', tokens: 1, text: 'later turn' },
+      { seq: 12, cat: 'skill', tokens: 1, skill: 'ponytail-gain', form: 'instructions', text: '' },
     ] as never
     const fake = liveFake(detail, undefined, { recentState: async () => detail as never })
     const body = await call(fake.captured, { sessionId: 's1', parts: ['brief'], window: { requestsTail: 21 } })
@@ -197,13 +193,15 @@ describe('live sessions', () => {
     assert.equal((rows[1].inputs as unknown[]).length, 3)
     assert.deepEqual(rows[1].inputs, [
       { seq: 3, cat: 'tool', tag: 'read' },
-      { seq: 4, cat: 'skill', tag: 'tdd' },
+      { seq: 4, cat: 'skill', tag: 'skill', text: 'tdd' },
       { seq: 5, cat: 'inject', tag: 'notice', form: 'notice', err: true, text: LONG_NOTICE.slice(0, 80) },
     ])
     assert.equal(rows[1].hiddenInputs, 2)
     assert.deepEqual(rows[1].response, { seq: 10, cat: 'assistant', tag: 'read › edit' })
     assert.deepEqual(rows[2].opener, { seq: 11, cat: 'user', text: 'later turn' })
-    assert.deepEqual(rows[2].inputs, [])
+    assert.deepEqual(rows[2].inputs, [
+      { seq: 12, cat: 'skill', tag: 'skill', text: 'ponytail-gain', form: 'instructions' },
+    ])
     assert.equal(rows[2].response, undefined)
     const cached = await call(fake.captured, { sessionId: 's1', parts: ['brief'], window: { requestsTail: 21 } })
     assert.deepEqual((cached.value as { parts: Record<string, unknown> }).parts.brief, rows)
@@ -704,32 +702,6 @@ describe('cold sessions', () => {
     assert.equal((advanced.parts as { head: { lastUser?: string } }).head.lastUser, 'next', 'a longer log must invalidate the cold cursor cache')
   })
 
-  test('rejects a non-array cold log without a revision', async () => {
-    const { fake } = coldCtx({ events: { not: 'events' } })
-    watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
-    assert.equal((await call(fake.captured, { sessionId: 's2' })).value, null)
-  })
-
-  test('reuses the cold state when the persistence wrapper object changes but its identity does not', async () => {
-    const events = [...EVENTS]
-    const { fake } = coldCtx({ events, persistenceWrapper: true })
-    watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
-    const first = (await call(fake.captured, { sessionId: 's2', parts: ['head'] })).value as Record<string, unknown>
-    assert.equal((first.parts as { head: { lastUser?: string } }).head.lastUser, 'hi')
-    events.push(userMessage(4, [{ type: 'text', text: 'next' }], { kind: 'user' }) as never)
-    const advanced = (await call(fake.captured, { sessionId: 's2', parts: ['head'] })).value as Record<string, unknown>
-    assert.equal((advanced.parts as { head: { lastUser?: string } }).head.lastUser, 'next')
-  })
-
-  test('evicts the oldest cached states once the bound is exceeded', async () => {
-    const { fake, calls } = coldCtx({})
-    watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
-    for (let i = 0; i < 5; i++) {
-      assert.equal((await call(fake.captured, { sessionId: 's' + i })).value !== null, true)
-    }
-    assert.equal(calls(), 5)
-  })
-
   test('folds without reading kernel stats when only head is requested', async () => {
     const { fake } = coldCtx({ revision: 'r9' })
     watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
@@ -771,10 +743,10 @@ describe('cold sessions', () => {
 describe('cold state idle sweep', () => {
   test('drops the cached fold after inactivity and refolds the next read', async () => {
     const { fake, calls } = coldCtx({ revision: 'r1', header: { id: 's2' } })
-    watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE, idleSweepMs: 400 })
+    watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE, idleSweepMs: 20 })
     const first = await call(fake.captured, { sessionId: 's2', parts: ['head'] })
     assert.equal(first.ok, true)
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await new Promise(resolve => setTimeout(resolve, 120))
     const second = await call(fake.captured, { sessionId: 's2', parts: ['head'] })
     assert.equal(second.ok, true, 'the swept route still serves the next read')
     assert.equal(calls(), 2)

@@ -1,4 +1,3 @@
-
 import { act, createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import assert from 'node:assert/strict'
@@ -156,6 +155,7 @@ describe('StatsContext', () => {
     const subCell = queryAll(m.container, '.lc-ledger-out-body2 > .lc-strip-cell')[1]
     assert.equal(queryAll(subCell, '.lc-strip-pair b').length, 0, 'a zero-count subagent row renders its placeholder pair as plain text')
     assert.equal(queryAll(m.container, '.lc-ledger-team-count').length, 0, 'a zero count stays plain label text')
+    assert.equal(query(m.container, '.lc-card-title .lc-stats-slogan').textContent, 'Open-sourcing Context, see the beauty of Harness.', 'the title row ends with the slogan')
     await m.unmount()
   })
 
@@ -274,6 +274,7 @@ describe('StatsContext', () => {
     }))
     await flush()
     assert.ok(text(m.container).includes('上下文统计'))
+    assert.equal(query(m.container, '.lc-card-title .lc-stats-slogan').textContent, '以Context开源，洞察Harness之美。')
     assert.deepEqual(queryAll(m.container, '.lc-ledger-label').map(el => el.textContent), ['输入输出', '工具调用', '命令执行', '编队'])
     assert.deepEqual(queryAll(m.container, '.lc-ledger-total').map(el => el.textContent), ['3', '2', '0', '1.0M/¥2.00'])
     assert.deepEqual(chipsOf(query(m.container, '.lc-ledger-in-chips')), ['用户?0', '读取2', '写入1'])
@@ -465,6 +466,11 @@ describe('StatsContext', () => {
     assert.equal(queryAll(m.container, '.lc-ledger-team-open').length, 0, 'no dead button without the view relay')
     assert.equal(queryAll(m.container, '.lc-ledger-out-body2 button').length, 0, 'the split rows stay figures too')
     await click(cost)
+    const commands = query(m.container, '.lc-ledger-in-head2')
+    assert.equal(commands.getAttribute('role'), null)
+    assert.equal(commands.getAttribute('tabindex'), null)
+    assert.equal(commands.getAttribute('title'), null)
+    assert.ok(!commands.className.includes('lc-ledger-cost-row-btn'), 'no hover link without the relay')
     const cells = queryAll(m.container, '.lc-core-kv')
     assert.ok(cells.every(c => c.getAttribute('role') === null && !c.className.includes('lc-core-kv-btn')))
     const events = queryAll(m.container, '.lc-core-kv-event')

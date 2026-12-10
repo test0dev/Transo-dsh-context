@@ -4,6 +4,7 @@ import { describe, test, afterEach, vi } from 'vitest'
 import { makeOverviewCard, type OverviewCardRow } from '../../../src/client/components/overviewCard'
 import { DICT_EN } from '../../../src/client/i18n'
 import { click, makeKit, mount, query, queryAll, text, flush, hover, unhover, statRows } from '../helpers/kit'
+import { rowOf } from './statsFixtures'
 import { makeOverviewSkills, skillColorOf } from '../../../src/client/components/overviewSkills'
 import { setSkillCopier } from '../../../src/client/skills'
 import { type SkillInfo } from '../../../src/shared/types'
@@ -718,20 +719,11 @@ const PARTS: TokenPartTotal[] = [
 ]
 const TOKENS = { parts: PARTS, total: 210 }
 
-function rowOf(container: HTMLElement, i: number): { pct: string; label: string; count: string } {
-  const row = queryAll(container, '.lc-sl-row')[i]
-  return {
-    pct: row.querySelector('.lc-sl-pct')?.textContent ?? '',
-    label: row.querySelector('.lc-sl-label')?.textContent ?? '',
-    count: row.querySelector('.lc-sl-sub')?.textContent ?? '',
-  }
-}
-
 describe('OverviewTokens', () => {
   test('the donut center is the billed total; rows carry the Context tab\'s categories and ≈ estimates', async () => {
     const m = await mount(h(Tokens, { tokens: TOKENS }))
     assert.equal(query(m.container, '.lc-donut-center b').textContent, '210')
-    assert.equal(query(m.container, '.lc-donut-center span').textContent, 'Total')
+    assert.equal(query(m.container, '.lc-donut-center span').textContent, 'Usage')
     const expected = [
       { pct: '20.0%', label: 'System Prompt', count: '≈42' },
       { pct: '7.6%', label: 'Tool Schemas', count: '≈16' },
