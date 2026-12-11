@@ -16,21 +16,18 @@ function log(): TimelineEvent[] {
   const events: TimelineEvent[] = [header(1, { model: 'deepseek-v4-flash', provider: 'deepseek' })]
   let seq = 2
   for (let i = 0; i < 1_600; i++) {
-    events.push(userMessage(seq++, [{ type: 'text', text: 'q' + String(i) }], { kind: 'user' }))
+    events.push(userMessage(seq++, [{ type: 'text', text: `q${String(i)}` }], { kind: 'user' }))
     events.push(assistantMessage(seq++, { turn: 1 + Math.floor(i / 2), step: i % 2, usage: { inputTokens: 10, outputTokens: 5 } }))
     if (i % 2 === 0) events.push(compaction(seq++, 'summary', { shadowedTokenCount: 1, shadowedSeqs: [] }))
   }
-  events.push(planMode(seq++, { active: true }))
+  events.push(planMode(seq, { active: true }))
   return events
 }
 
 const STATE = driveTimeline(log(), LIMITS).state
 
 function liveCtx(detailState = STATE) {
-  const fake = fakeCtx({
-    connection: connectionOf(),
-    sessions: { get: () => ({}) },
-  })
+  const fake = fakeCtx({ connection: connectionOf(), sessions: { get: () => ({}) } })
   watchHistoryChannel(fake.ctx, BOUNDS, { detailState: async () => detailState })
   return fake
 }
@@ -185,7 +182,7 @@ describe('history route', () => {
   test('cold sessions serve the full history', async () => {
     const events = log()
     let calls = 0
-    const observation = observationOf(events as never[], { revision: 'rev-1' })
+    const observation = observationOf(events, { revision: 'rev-1' })
     const fake = fakeCtx({
       connection: connectionOf(),
       sessionQuery: { observeSession: () => { calls++; return Promise.resolve(observation) } },
@@ -201,11 +198,8 @@ describe('history route', () => {
   })
 
   test('cold sessions without a revision use the log cursor', async () => {
-    const observation = observationOf(log() as never[])
-    const fake = fakeCtx({
-      connection: connectionOf(),
-      sessionQuery: { observeSession: () => Promise.resolve(observation) },
-    })
+    const observation = observationOf(log())
+    const fake = fakeCtx({ connection: connectionOf(), sessionQuery: { observeSession: () => Promise.resolve(observation) } })
     watchHistoryChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
     const first = await page(fake, { part: 'requests' })
     assert.equal(first.total, 1_600)
@@ -218,18 +212,12 @@ describe('history route', () => {
   })
 
   test('a failed live shadow falls back and a throwing session lookup is contained', async () => {
-    const noShadow = fakeCtx({
-      connection: connectionOf(),
-      sessions: { get: () => ({}) },
-    })
+    const noShadow = fakeCtx({ connection: connectionOf(), sessions: { get: () => ({}) } })
     watchHistoryChannel(noShadow.ctx, BOUNDS)
     const noValue = await postJson(noShadow.captured, HISTORY_ROUTE, { sessionId: 's', part: 'requests' })
     assert.equal(noValue.value, null)
 
-    const fallback = fakeCtx({
-      connection: connectionOf(),
-      sessions: { get: () => ({}) },
-    })
+    const fallback = fakeCtx({ connection: connectionOf(), sessions: { get: () => ({}) } })
     watchHistoryChannel(fallback.ctx, BOUNDS, { detailState: async () => { throw new Error('seed failed') } })
     const response = await postJson(fallback.captured, HISTORY_ROUTE, { sessionId: 's', part: 'requests' })
     assert.equal(response.value, null)
@@ -244,10 +232,7 @@ describe('history route', () => {
   })
 
   test('cold history skips unreadable observations and optional gates', async () => {
-    const unreadable = fakeCtx({
-      connection: connectionOf(),
-      sessionQuery: { observeSession: () => Promise.resolve({ events: 'bad' }) },
-    })
+    const unreadable = fakeCtx({ connection: connectionOf(), sessionQuery: { observeSession: () => Promise.resolve({ events: 'bad' }) } })
     watchHistoryChannel(unreadable.ctx, BOUNDS, { coldReads: OPEN_GATE })
     const missing = await postJson(unreadable.captured, HISTORY_ROUTE, { sessionId: 's', part: 'requests' })
     assert.equal(missing.value, null)
@@ -270,10 +255,7 @@ describe('history route', () => {
   })
 
   test('serves an empty state and rejects a null body', async () => {
-    const fake = fakeCtx({
-      connection: connectionOf(),
-      sessions: { get: () => ({}) },
-    })
+    const fake = fakeCtx({ connection: connectionOf(), sessions: { get: () => ({}) } })
     watchHistoryChannel(fake.ctx, BOUNDS, { detailState: async () => driveTimeline([]).state })
     const empty = await page(fake, { part: 'requests' })
     assert.equal(empty.total, 0)
@@ -429,7 +411,7 @@ describe('history route', () => {
     let calls = 0
     let now = 1_000
     const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
-    const observation = observationOf(log() as never[], { revision: 'rev-1' })
+    const observation = observationOf(log(), { revision: 'rev-1' })
     const fake = fakeCtx({
       connection: connectionOf(),
       sessionQuery: { observeSession: () => { calls++; return Promise.resolve(observation) } },

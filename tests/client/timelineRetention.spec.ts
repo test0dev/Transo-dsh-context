@@ -68,7 +68,7 @@ describe('detailStoreOf', () => {
 
   test('the page cache bounds retained payloads; a demoted session reads again', async () => {
     const calls = countingFetch()
-    const ids = Array.from({ length: 12 }, (_, i) => 'cap-' + i)
+    const ids = Array.from({ length: 12 }, (_, i) => `cap-${i}`)
     for (const id of ids) await visitStore(id)
     assert.equal(detailStoreOf(ids[11]).hasPayload, true, 'the newest visit stays cached')
     assert.equal(detailStoreOf(ids[0]).hasPayload, false, 'the oldest visit was demoted')
@@ -80,7 +80,7 @@ describe('detailStoreOf', () => {
 
   test('a mounted store is never demoted', async () => {
     countingFetch()
-    const ids = Array.from({ length: 12 }, (_, i) => 'live-' + i)
+    const ids = Array.from({ length: 12 }, (_, i) => `live-${i}`)
     const held = detailStoreOf(ids[0])
     const off = held.subscribe(() => {})
     held.request(1)
@@ -94,7 +94,7 @@ describe('detailStoreOf', () => {
 
   test('payload growth is trimmed as it lands, without waiting for the next open', async () => {
     countingFetch()
-    const ids = Array.from({ length: 12 }, (_, i) => 'burst-' + i)
+    const ids = Array.from({ length: 12 }, (_, i) => `burst-${i}`)
     const created: DetailStore[] = []
     for (const id of ids) {
       const store = detailStoreOf(id)
@@ -112,7 +112,6 @@ describe('detailStoreOf', () => {
     assert.equal(created[11].hasPayload, true)
   })
 })
-
 
 describe('detailStoreOf — pricing invalidation', () => {
   beforeEach(() => { vi.useFakeTimers() })
@@ -186,7 +185,7 @@ describe('detailStoreOf — pricing invalidation', () => {
     vi.stubGlobal('fetch', () => {
       calls++
       return new Promise((resolve) => {
-        release = () => resolve({ ok: true, status: 200, json: async () => ({ ok: true, value: detail(1) }) })
+        release = () => { resolve({ ok: true, status: 200, json: async () => ({ ok: true, value: detail(1) }) }) }
       })
     })
     const store = detailStoreOf('racing-priced')
@@ -258,12 +257,7 @@ describe('useTimelineSource — retention wiring', () => {
   })
 
   test('the fresher costRead carried by the served detail head wins over the projection copy', async () => {
-    stubDetailFetch(() => ({
-      body: {
-        ok: true,
-        value: detail(1, { head: { ...slimHead(1), costRead: { usd: 2.5, ready: true } } }),
-      },
-    }))
+    stubDetailFetch(() => ({ body: { ok: true, value: detail(1, { head: { ...slimHead(1), costRead: { usd: 2.5, ready: true } } }) } }))
     const m = await mount(h(DetailProbe, { sessionId: 's1', value: { ...slimHead(1), costRead: { usd: 9, ready: true } } }))
     try {
       await until(() => probeRead(m.container, 'state') === 'ready', 'the detail never landed')
@@ -688,7 +682,7 @@ describe('watchSidebarContextTab — the optional registration', () => {
     ctx.setService('sidebarRightTabs', registry())
     wire(ctx, view)
     const component = ctx.slots.of('sidebar.right.pane.tab')[0].component
-    const props = { sessionId: 's-1', useProjection: () => undefined }
+    const props = { sessionId: 's-1', useProjection: () => {} }
     assert.equal(component(props), 'context-view')
     assert.equal(seen.length, 1)
     assert.notEqual(seen[0], props, 'the marker rides a copy, never the seat object')
@@ -768,7 +762,7 @@ describe('watchSidebarContextTab — the optional registration', () => {
     const ctx = new TestClientCtx()
     ctx.setService('sidebarRightTabs', registry())
     ;(ctx as unknown as { slots: unknown }).slots = {
-      inject: () => undefined,
+      inject: () => {},
       register: () => () => {},
     }
     wire(ctx)

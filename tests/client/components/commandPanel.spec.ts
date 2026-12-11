@@ -38,7 +38,7 @@ function richCommands(): Command[] {
 
 describe('CommandPanel — rendering', () => {
   test('rows render time-first with status, duration, badges, the step stamp, and whole-log tallies', async () => {
-    const m = await mount(h(Panel, { commands: richCommands(), workspace: '/repo', stampOf: seq => ({ turn: 1, step: seq - 50 }), }))
+    const m = await mount(h(Panel, { commands: richCommands(), workspace: '/repo', stampOf: seq => ({ turn: 1, step: seq - 50 }) }))
     const rows = rowTexts(m.container)
     assert.equal(rows.length, 4)
     assert.ok(rows[0].includes("python3 - <<'PY'"), 'the workspace cd prefix is hidden')
@@ -56,7 +56,7 @@ describe('CommandPanel — rendering', () => {
     const kpis = queryAll(m.container, '.lc-cmd-kpi b').map(b => text(b))
     assert.deepEqual(kpis, ['3', '20.5s', '1', '1'])
     await m.unmount()
-    const withStats = await mount(h(Panel, { commands: richCommands(), stats: { runs: 128, failed: 9, ms: 42700, bg: 2 }, }))
+    const withStats = await mount(h(Panel, { commands: richCommands(), stats: { runs: 128, failed: 9, ms: 42700, bg: 2 } }))
     assert.deepEqual(queryAll(withStats.container, '.lc-cmd-kpi b').map(b => text(b)), ['128', '42.7s', '9', '2'], 'whole-log stats win')
     await withStats.unmount()
     const withFloor = await mount(h(Panel, { commands: richCommands(), floor: 10 }))
@@ -108,12 +108,12 @@ describe('CommandPanel — command coloring', () => {
       ],
     }))
     const rows = queryAll(plain.container, '.lc-cmd-cmd')
-    assert.ok(text(rows[0]!).endsWith('Get-ChildItem -Recurse'), 'the pwsh preview renders')
-    assert.equal(queryAll(rows[1]!, 'span').length, 0)
-    assert.equal(text(rows[1]!), long)
-    assert.equal(queryAll(rows[2]!, '.lc-cmd-tool').length, 1)
-    assert.ok(text(rows[2]!).endsWith('return 1 + 1'), 'the code program stays plain')
-    assert.equal(queryAll(rows[2]!, '.lc-cmd-tool + span').length, 0, 'no token runs follow the tool tag')
+    assert.ok(text(rows[0]).endsWith('Get-ChildItem -Recurse'), 'the pwsh preview renders')
+    assert.equal(queryAll(rows[1], 'span').length, 0)
+    assert.equal(text(rows[1]), long)
+    assert.equal(queryAll(rows[2], '.lc-cmd-tool').length, 1)
+    assert.ok(text(rows[2]).endsWith('return 1 + 1'), 'the code program stays plain')
+    assert.equal(queryAll(rows[2], '.lc-cmd-tool + span').length, 0, 'no token runs follow the tool tag')
     await plain.unmount()
   })
 })
@@ -121,7 +121,7 @@ describe('CommandPanel — command coloring', () => {
 describe('CommandPanel — filtering, search, sort', () => {
   test('a focus program seeds the lens once and hands the slot back', async () => {
     const handled: string[] = []
-    const m = await mount(h(Panel, { commands: richCommands(), focusProgram: 'pnpm', onFocusProgramHandled: () => { handled.push('pnpm') }, }))
+    const m = await mount(h(Panel, { commands: richCommands(), focusProgram: 'pnpm', onFocusProgramHandled: () => { handled.push('pnpm') } }))
     assert.equal(rowTexts(m.container).length, 1, 'the seeded lens narrows to the program')
     assert.ok(rowTexts(m.container)[0].includes('vitest'))
     assert.equal(boxValue(m.container), 'pnpm', 'the box shows the program lens')
@@ -165,7 +165,7 @@ describe('CommandPanel — filtering, search, sort', () => {
       return hit
     }
     for (const [label, cls] of [['All', 'all'], ['Failed', 'failed'], ['Slow', 'slow'], ['Background', 'background']] as const) {
-      assert.ok(chip(label).className.includes('lc-cmd-chip-' + cls), `the ${label} chip carries its tone class`)
+      assert.ok(chip(label).className.includes(`lc-cmd-chip-${cls}`), `the ${label} chip carries its tone class`)
     }
     assert.ok(chip('All').className.includes('lc-gran-on'), 'All starts active')
     await click(chip('Failed'))
@@ -183,7 +183,7 @@ describe('CommandPanel — filtering, search, sort', () => {
     assert.ok(slowest !== undefined)
     await click(slowest)
     const sorted = rowTexts(m.container)
-    assert.ok(sorted[0]!.includes('vitest'))
+    assert.ok(sorted[0].includes('vitest'))
     assert.ok(sorted.at(-1)?.includes('serve.mjs'), 'the running (duration-less) run lands last')
     await m.unmount()
   })
@@ -347,7 +347,7 @@ describe('CommandPanel — filtering, search, sort', () => {
 describe('CommandPanel — the row detail and actions', () => {
   test('the derived run marks its duration; the reveal bridge fires with the record', async () => {
     const located: Command[] = []
-    const m = await mount(h(Panel, { commands: richCommands(), workspace: '/repo', stampOf: seq => ({ turn: 1, step: seq - 50 }), onLocate: rec => { located.push(rec) }, }))
+    const m = await mount(h(Panel, { commands: richCommands(), workspace: '/repo', stampOf: seq => ({ turn: 1, step: seq - 50 }), onLocate: rec => { located.push(rec) } }))
     const first = queryAll(m.container, '.lc-cmd-row')[0]
     assert.ok(text(first).includes('≈'))
     const time = query(first, '.lc-cmd-time')
@@ -388,12 +388,11 @@ describe('CommandPanel — the row detail and actions', () => {
 
 })
 
-
 describe('CommandPanel — the result block', () => {
   const RESULT: ConversationNodeLike = { kind: 'tool', seq: 52, content: [{ type: 'text', text: 'progress 21:40\nVERDICT: PASS' }] }
 
   test('the result block reads the target node through fetchContent; a cached re-expand skips the loading note', async () => {
-    const m = await mount(h(Panel, { commands: richCommands(), fetchContent: async (seq) => (seq === 52 ? RESULT : null), }))
+    const m = await mount(h(Panel, { commands: richCommands(), fetchContent: async (seq) => (seq === 52 ? RESULT : null) }))
     await click(queryAll(m.container, '.lc-cmd-row')[2])
     const cards = queryAll(m.container, '.lc-cmd-detail .lc-ts-card')
     assert.equal(cards.length, 2, 'one card for the command, one for the result')
@@ -416,10 +415,7 @@ describe('CommandPanel — the result block', () => {
   })
 
   test('keeps only the most recent expanded results so a long session cannot retain every output', async () => {
-    const commands = Array.from({ length: 12 }, (_, index) => cmd(index + 1, {
-      cmd: `echo out-${index}`,
-      resultSeq: 100 + index,
-    }))
+    const commands = Array.from({ length: 12 }, (_, index) => cmd(index + 1, { cmd: `echo out-${index}`, resultSeq: 100 + index }))
     const calls: number[] = []
     const outputs = new Map<number, string>()
     for (let seq = 100; seq < 112; seq++) outputs.set(seq, `output-${seq}`)
@@ -450,7 +446,7 @@ describe('CommandPanel — the result block', () => {
       value: { writeText: (t: string) => { writes.push(t); return Promise.resolve() } },
       configurable: true,
     })
-    const m = await mount(h(Panel, { commands: richCommands(), fetchContent: async (seq) => (seq === 52 ? RESULT : null), }))
+    const m = await mount(h(Panel, { commands: richCommands(), fetchContent: async (seq) => (seq === 52 ? RESULT : null) }))
     await click(queryAll(m.container, '.lc-cmd-row')[2])
     const cards = queryAll(m.container, '.lc-cmd-detail .lc-ts-card')
     assert.equal(cards.length, 2)
@@ -492,7 +488,7 @@ describe('CommandPanel — the result block', () => {
   test('a pending read shows the loading note; a null, rejected, or text-less read shows the miss note', async () => {
     let release: (node: unknown) => void = () => {}
     const deferred = new Promise(resolve => { release = resolve })
-    const m = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: () => deferred as Promise<null>, }))
+    const m = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: () => deferred as Promise<null> }))
     await click(query(m.container, '.lc-cmd-row'))
     assert.ok(query(m.container, '.lc-cmd-result-note .lc-skel-note') !== null, 'a pending read paints the loading bar')
     assert.ok(!text(query(m.container, '.lc-cmd-result-note')).includes('Loading history'))
@@ -501,12 +497,12 @@ describe('CommandPanel — the result block', () => {
     await act(async () => { release(null) })
     assert.ok(text(query(m.container, '.lc-cmd-result-note')).includes('outside the loaded message window'), 'a null read misses')
     await m.unmount()
-    const rejected = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: () => Promise.reject(new Error('down')), }))
+    const rejected = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: () => Promise.reject(new Error('down')) }))
     await click(query(rejected.container, '.lc-cmd-row'))
     await act(async () => {})
     assert.ok(text(query(rejected.container, '.lc-cmd-result-note')).includes('Result failed to load'), 'a rejection states the failure')
     await rejected.unmount()
-    const textless = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: async () => ({ kind: 'tool', seq: 2, content: [{ type: 'image' }] }), }))
+    const textless = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: async () => ({ kind: 'tool', seq: 2, content: [{ type: 'image' }] }) }))
     await click(query(textless.container, '.lc-cmd-row'))
     await act(async () => {})
     assert.ok(text(query(textless.container, '.lc-cmd-result-note')).includes('No text output'), 'no text blocks — the empty note serves')
@@ -516,7 +512,10 @@ describe('CommandPanel — the result block', () => {
   test('a late answer after unmount writes nothing', async () => {
     let settle: (node: ConversationNodeLike | null, reject?: boolean) => void = () => {}
     const fetcher = (): Promise<ConversationNodeLike | null> => new Promise((res, rej) => {
-      settle = (node, reject) => (reject === true ? rej(new Error('down')) : res(node))
+      settle = (node, reject) => {
+        if (reject === true) rej(new Error('down'))
+        else res(node)
+      }
     })
     for (const [node, reject] of [[RESULT, false], [null, true]] as const) {
       const m = await mount(h(Panel, { commands: [cmd(1, { resultSeq: 2 })], fetchContent: fetcher }))
@@ -581,7 +580,7 @@ describe('CommandPanel — empty and channel states', () => {
       start: T0 + 9000,
       end: T0 + 49000,
     })
-    const m = await mount(h(Panel, { commands: [full], stampOf: () => ({ turn: 3, step: 2 }), onLocate: rec => { located.push(rec) }, }))
+    const m = await mount(h(Panel, { commands: [full], stampOf: () => ({ turn: 3, step: 2 }), onLocate: rec => { located.push(rec) } }))
     const row = query(m.container, '.lc-cmd-row')
     await click(row)
     const detail = text(query(m.container, '.lc-cmd-detail'))
@@ -641,8 +640,8 @@ describe('CommandPanel — empty and channel states', () => {
     await act(async () => { vi.advanceTimersByTime(1300) })
     assert.equal(copyBtn.getAttribute('title'), 'Copy Raw Text')
     const rows = queryAll(m.container, '.lc-cmd-row')
-    await click(rows[0]!)
-    await click(queryAll(m.container, '.lc-cmd-row')[1]!)
+    await click(rows[0])
+    await click(queryAll(m.container, '.lc-cmd-row')[1])
     const secondCopy = query(m.container, '.lc-cmd-detail .lc-rich-copy')
     await click(secondCopy)
     await act(async () => {})

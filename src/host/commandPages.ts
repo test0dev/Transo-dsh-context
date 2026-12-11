@@ -5,8 +5,7 @@ import { failure, leaseOf, mountPostRoute, observeOf, readBody, reply, revisionO
 import { makeFoldCache, type FoldCache } from './foldCache'
 import type { FoldBounds } from './config'
 import { applyTimeline } from './fold'
-import { createTimelineState } from './foldState'
-import type { CommandStateRecord, TimelineState } from './foldState'
+import { createTimelineState, type CommandStateRecord, type TimelineState } from './foldState'
 import { serveCommand } from './foldWire'
 import { serviceIdentityOf } from './serviceIdentity'
 
@@ -56,11 +55,7 @@ function pageOf(state: TimelineState, beforeSeq: number | undefined, limit: numb
   for (const rec of state.commands) if (beforeSeq === undefined || rec.seq < beforeSeq) older.push(rec)
   older.sort((a, b) => a.seq - b.seq)
   const page = older.length > limit ? older.slice(older.length - limit) : older
-  return {
-    commands: page.map(serveCommand),
-    atStart: older.length <= limit,
-    total: state.commands.length,
-  }
+  return { commands: page.map(serveCommand), atStart: older.length <= limit, total: state.commands.length }
 }
 
 async function readPage(
@@ -101,10 +96,7 @@ export function watchCommandPageChannel(
   coldReads: ColdReadGate = makeColdReadGate(),
   options: { idleSweepMs?: number } = {},
 ): void {
-  const cache = makeFoldCache<CachedState>(ctx, {
-    maxEntries: STATE_CACHE_MAX,
-    idleMs: options.idleSweepMs,
-  })
+  const cache = makeFoldCache<CachedState>(ctx, { maxEntries: STATE_CACHE_MAX, idleMs: options.idleSweepMs })
   mountPostRoute({
     ctx,
     deps: ['connection', 'sessionQuery'],
@@ -112,7 +104,7 @@ export function watchCommandPageChannel(
     label: 'dsh-context: command page route',
     handler: (c) => {
       const observe = observeOf(c)
-      if (observe === undefined) return undefined
+      if (observe === undefined) return
       return async (request: Request): Promise<Response> => {
         cache.touch()
         const read = await readBody(request)

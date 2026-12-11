@@ -1,15 +1,13 @@
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import type { SurfaceNode } from '../../shared/types'
 import type { ConversationNodeLike } from '../services'
 import { parseCallArgs } from '../callSummary'
-import { attachmentOf } from '../../shared/attachment'
-import type { AttachmentRef } from '../../shared/attachment'
+import { attachmentOf, type AttachmentRef } from '../../shared/attachment'
 import type { AttachmentKit } from './attachments'
 import type { RichKit } from './richText'
 import { ClearableInput } from './clearableInput'
 import { Section } from './section'
-import { typeOf, paramsOf } from './browserSchema'
-import type { ParamSchema } from './browserSchema'
+import { typeOf, paramsOf, type ParamSchema } from './browserSchema'
 import { fmt } from '../format'
 
 function ParamRow(props: {
@@ -74,6 +72,9 @@ export function RowToolbar(props: {
   tokens: number
   tip?: string
   onChange: (v: string) => void
+  onKeyDown?: (ev: ReactKeyboardEvent<HTMLInputElement>) => void
+  inputTrailing?: ReactNode
+  trailing?: ReactNode
   children?: ReactNode
 }): ReactElement {
   return (
@@ -84,16 +85,17 @@ export function RowToolbar(props: {
         placeholder={props.placeholder}
         clearLabel={props.clearLabel}
         onChange={props.onChange}
+        onKeyDown={props.onKeyDown}
+        trailing={props.inputTrailing}
       />
-      <span className="lc-br-filter-stat">{'×' + fmt(props.count) + ' ≈' + fmt(props.tokens)}</span>
+      <span className="lc-br-filter-stat">{`×${fmt(props.count)} ≈${fmt(props.tokens)}`}</span>
       {props.children !== undefined
         ? <span className="lc-gran" role="group" title={props.tip}>{props.children}</span>
         : null}
+      {props.trailing}
     </div>
   )
 }
-
-
 
 export function ToolSchema(props: {
   description: string | undefined
@@ -182,7 +184,7 @@ export function BlocksBody(props: {
     if (i === firstAt) {
       out.push(
         <att.Section
-          key={'att' + String(out.length)}
+          key={`att${String(out.length)}`}
           attachments={attachments}
           load={att.load}
           open={att.open}
@@ -268,7 +270,7 @@ export function ToolCallCard(props: {
   const args = useMemo(() => parseCallArgs(props.argsRaw), [props.argsRaw])
   return (
     <Section
-      label={(props.arrow ?? '→') + ' ' + props.name}
+      label={`${props.arrow ?? '→'} ${props.name}`}
       labelClass="lc-ts-call-name"
       meta={props.status}
     >
@@ -294,4 +296,3 @@ function CallArgRow(props: { name: string; value: unknown }): ReactElement {
     </div>
   )
 }
-

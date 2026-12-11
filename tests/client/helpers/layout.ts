@@ -27,9 +27,7 @@ const saved: [string, PropertyDescriptor | undefined][] = []
 let installed = false
 
 function makeRect(top: number, width: number, height: number): DOMRect {
-  return {
-    top, y: top, bottom: top + height, left: 0, x: 0, right: width, width, height, toJSON: () => ({}),
-  } as DOMRect
+  return { top, y: top, bottom: top + height, left: 0, x: 0, right: width, width, height, toJSON: () => ({}) }
 }
 
 function sizeOf(el: HTMLElement, axis: keyof Size): number | undefined {
@@ -111,7 +109,7 @@ export function restoreLayout(): void {
   if (!installed) return
   for (let i = saved.length - 1; i >= 0; i--) {
     const [name, descriptor] = saved[i]
-    if (descriptor === undefined) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
+    if (descriptor === undefined) Reflect.deleteProperty(HTMLElement.prototype, name)
     else Object.defineProperty(HTMLElement.prototype, name, descriptor)
   }
   saved.length = 0

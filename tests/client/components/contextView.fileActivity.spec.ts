@@ -2,7 +2,6 @@ import { createElement as h, act } from 'react'
 import assert from 'node:assert/strict'
 import { describe, test, vi } from 'vitest'
 import { DICT_EN } from '../../../src/client/i18n'
-import { type UseChatLike } from '../../../src/client/services'
 import { type ContextTimeline, type CommandRecord } from '../../../src/shared/types'
 import { TestClientCtx, asClientCtx } from '../helpers/harness'
 import { click, flush, hover, mount, query, queryAll, settle, text, unhover, until } from '../helpers/kit'
@@ -54,8 +53,7 @@ describe('ContextView — file activity card', () => {
       sessionId,
       useProjection: projectionsFor(fileTimeline()),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: fileConv } })) as UseChatLike,
+        sel({ legacy: { nodes: fileConv } })),
     }))
     const card = queryAll(m.container, '.lc-card').find(c => text(c).includes(DICT_EN['files.title']))
     assert.ok(card !== undefined)
@@ -145,8 +143,7 @@ describe('ContextView — file activity card', () => {
       sessionId: 'sv-ptc-locate',
       useProjection: projectionsFor(ptcTimeline),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: ptcConv } })) as UseChatLike,
+        sel({ legacy: { nodes: ptcConv } })),
     }))
     const card = queryAll(m.container, '.lc-card').find(c => text(c).includes(DICT_EN['files.title']))
     assert.ok(card !== undefined)
@@ -191,8 +188,7 @@ describe('ContextView — file activity card', () => {
       sessionId,
       useProjection: projectionsFor(fileTimeline()),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: conv } })) as UseChatLike,
+        sel({ legacy: { nodes: conv } })),
     }))
     await flush()
     const card = queryAll(m.container, '.lc-card').find(c => text(c).includes(DICT_EN['files.title']))
@@ -252,10 +248,7 @@ describe('ContextView — file activity card', () => {
       },
     })
     const View = makeView(ctx)
-    const m = await mount(h(View, {
-      sessionId: 'sv-open-late',
-      useProjection: projectionsFor(fileTimeline()),
-    }))
+    const m = await mount(h(View, { sessionId: 'sv-open-late', useProjection: projectionsFor(fileTimeline()) }))
     await m.unmount()
     resolveProbe({ ok: true, value: true })
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -289,14 +282,7 @@ describe('ContextView — the split generation (slim head + detail channel)', ()
 
   function slimDetail(rev = 6): Record<string, unknown> {
     const rich = richTimeline()
-    return {
-      rev,
-      requests: rich.requests,
-      events: rich.events,
-      nodes: rich.nodes,
-      droppedNodes: rich.droppedNodes,
-      archive: rich.archive,
-    }
+    return { rev, requests: rich.requests, events: rich.events, nodes: rich.nodes, droppedNodes: rich.droppedNodes, archive: rich.archive }
   }
 
   function slimCtx(serve: () => Promise<unknown>): TestClientCtx {
@@ -395,13 +381,10 @@ describe('ContextView — the split generation (slim head + detail channel)', ()
     const m = await mount(h(View, { sessionId: 'sv-reserve', useProjection: projectionsFor(slimHead()) }))
 
     assert.equal(queryAll(m.container, '.lc-timeline-lane').length, 1, 'the reserved body renders while the read is in flight')
-    assert.equal(queryAll(m.container, '.lc-timeline-lane .lc-legend .lc-chip').length, 7,
-      'the lane reserves one chip per category')
+    assert.equal(queryAll(m.container, '.lc-timeline-lane .lc-legend .lc-chip').length, 7, 'the lane reserves one chip per category')
     const laneChip = query(m.container, '.lc-timeline-lane .lc-legend .lc-chip')
-    assert.deepEqual(Array.from(laneChip.children).map(el => el.className.split(' ')[0]), ['', 'lc-chip-label', 'lc-chip-nums'],
-      'the reserved chips wear the legend chip anatomy, so the panels measure alike')
-    assert.equal(queryAll(m.container, '.lc-timeline-lane .lc-detail-metrics').length, 0,
-      'no fabricated figures in the reserved panel')
+    assert.deepEqual(Array.from(laneChip.children).map(el => el.className.split(' ')[0]), ['', 'lc-chip-label', 'lc-chip-nums'], 'the reserved chips wear the legend chip anatomy, so the panels measure alike')
+    assert.equal(queryAll(m.container, '.lc-timeline-lane .lc-detail-metrics').length, 0, 'no fabricated figures in the reserved panel')
 
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
     await act(async () => { release() })
@@ -441,7 +424,7 @@ describe('ContextView — the split generation (slim head + detail channel)', ()
     await flush()
     const assistantCat = openCat()
     const answerChip = queryAll(assistantCat, '.lc-gran-btn').find(b => text(b).includes('Answer'))
-    assert.ok(answerChip !== undefined && answerChip.className.includes('lc-gran-on'), 'the Answer chip is picked')
+    assert.ok(answerChip?.className.includes('lc-gran-on'), 'the Answer chip is picked')
     assert.equal(queryAll(assistantCat, '.lc-br-elem').length, 3, 'all three textual replies survive the filter')
 
     await click(query(m.container, '.lc-core-kv-skills.lc-core-kv-btn'))
@@ -484,7 +467,7 @@ describe('ContextView — the split generation (slim head + detail channel)', ()
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
     await act(async () => { release() })
     await until(
-      () => queryAll(m.container, '.lc-bar[data-seq="4"]')[0]?.className.includes('lc-bar-selected') === true,
+      () =>  queryAll(m.container, '.lc-bar[data-seq="4"]')[0]?.className.includes('lc-bar-selected'),
       'the jump never resolved',
     )
     assert.equal(takeContextFocus('sv-slim-jump'), null)
@@ -517,10 +500,7 @@ describe('ContextView — the op-log generation (fileOps on the detail payload)'
     const View = makeView(ctx)
     const m = await mount(h(View, {
       sessionId: 'sv-opslog',
-      useProjection: projectionsFor(timeline({
-        counts: { turns: 1, steps: 1, injects: 0, compactions: 0, prunes: 0 },
-        detailRev: 1,
-      })),
+      useProjection: projectionsFor(timeline({ counts: { turns: 1, steps: 1, injects: 0, compactions: 0, prunes: 0 }, detailRev: 1 })),
     }))
     await until(() => text(m.container).includes('README.md'), 'the detail never landed')
     assert.ok(text(m.container).includes('a.ts'), 'both served ops row')
@@ -562,8 +542,7 @@ describe('ContextView — targeted content fetch and image loading', () => {
       sessionId: 'sv-page',
       useProjection: projectionsFor(timeline({ nodes: [{ seq: 1, cat: 'user', tokens: 5, text: 'old msg' }] })),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: [] } })) as UseChatLike,
+        sel({ legacy: { nodes: [] } })),
     }))
     const catRow = queryAll(m.container, '.lc-br-cat-row').find(r => text(r).includes(DICT_EN['cat.user']))
     assert.ok(catRow !== undefined)
@@ -603,9 +582,7 @@ describe('ContextView — targeted content fetch and image loading', () => {
     const View = makeView(ctx)
     const m = await mount(h(View, {
       sessionId: 'sv-sys',
-      useProjection: projectionsFor(timeline(), {
-        contextHeaders: { headers: [{ seq: 1, time: 0, systemTokens: 5, tools: [] }] },
-      }),
+      useProjection: projectionsFor(timeline(), { contextHeaders: { headers: [{ seq: 1, time: 0, systemTokens: 5, tools: [] }] } }),
     }))
     const sysRow = queryAll(m.container, '.lc-br-cat-row').find(r => text(r).includes(DICT_EN['cat.system']))
     assert.ok(sysRow !== undefined)
@@ -627,8 +604,7 @@ describe('ContextView — targeted content fetch and image loading', () => {
       sessionId: 'sv-nopage',
       useProjection: projectionsFor(timeline({ nodes: [{ seq: 1, cat: 'user', tokens: 5, text: 'old msg' }] })),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: [] } })) as UseChatLike,
+        sel({ legacy: { nodes: [] } })),
     }))
     const catRow = queryAll(m.container, '.lc-br-cat-row').find(r => text(r).includes(DICT_EN['cat.user']))
     assert.ok(catRow !== undefined)
@@ -652,18 +628,15 @@ describe('ContextView — targeted content fetch and image loading', () => {
     const View = makeView(ctx)
     const m = await mount(h(View, {
       sessionId: 'sv-img',
-      useProjection: projectionsFor(timeline({
-        images: 1,
-        nodes: [{ seq: 1, cat: 'user', tokens: 400, text: 'see this', imgs: 1 }],
-      })),
+      useProjection: projectionsFor(timeline({ images: 1, nodes: [{ seq: 1, cat: 'user', tokens: 400, text: 'see this', imgs: 1 }] })),
       useChat: (sel =>
         sel({
           legacy: { nodes: [{
             kind: 'user',
             seq: 1,
             content: [{ type: 'image', attachment: { attachmentId: 'att-1', name: 'pic.png', bytes: 2048, width: 640, height: 480 } }],
-          }] }
-        })) as UseChatLike,
+          }] },
+        })),
     }))
     const catRow = queryAll(m.container, '.lc-br-cat-row').find(r => text(r).includes(DICT_EN['cat.user']))
     assert.ok(catRow !== undefined)
@@ -680,10 +653,7 @@ describe('ContextView — targeted content fetch and image loading', () => {
 describe('ContextView — scroll ledger', () => {
   test('restores the saved position per session and re-applies only once per mount', async () => {
     const View = makeView(new TestClientCtx())
-    const props = {
-      sessionId: 'sv-scroll',
-      useProjection: undefined as ((key: string) => unknown) | undefined,
-    }
+    const props = { sessionId: 'sv-scroll', useProjection: undefined as ((key: string) => unknown) | undefined }
 
     const scroller1 = document.createElement('div')
     scroller1.setAttribute('data-conversation-scroll', '')
@@ -754,8 +724,7 @@ async function mountCommands(sessionId: string, commands: CommandRecord[]) {
     sessionId,
     useProjection: projectionsFor(commandTimeline(commands)),
     useChat: (sel =>
-      sel({
-        legacy: { nodes: [] } })) as UseChatLike,
+      sel({ legacy: { nodes: [] } })),
   }))
   const card = queryAll(m.container, '.lc-card').find(c => c.className.includes('lc-cmd-card'))
   assert.ok(card !== undefined)
@@ -796,10 +765,7 @@ describe('ContextView — command panel', () => {
 
   test('the split generation serves the command log through the detail channel', async () => {
     const rich = commandTimeline([cmd(10, { resultSeq: 3 })])
-    const head = timeline({
-      counts: { turns: 1, steps: 2, injects: 0, compactions: 0, prunes: 0 },
-      detailRev: 2,
-    })
+    const head = timeline({ counts: { turns: 1, steps: 2, injects: 0, compactions: 0, prunes: 0 }, detailRev: 2 })
     vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {}
       if ('beforeSeq' in body) {
@@ -849,8 +815,7 @@ describe('ContextView — command panel', () => {
       sessionId: 'sv-cmds-gone',
       useProjection: projectionsFor(goneTimeline),
       useChat: (sel =>
-        sel({
-          legacy: { nodes: [] } })) as UseChatLike,
+        sel({ legacy: { nodes: [] } })),
     }))
     try {
       const card = queryAll(m.container, '.lc-card').find(c => c.className.includes('lc-cmd-card'))

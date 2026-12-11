@@ -2,8 +2,7 @@ import type { CommandRecord, ContextTimelineDetail, RequestRecord, SlimRequestRe
 import { attachTurnSpans } from '../shared/turnSpans'
 import { copyCostUsage } from './foldMetering'
 import type { FoldBounds } from './config'
-import type { CommandStateRecord, TimelineState } from './foldState'
-import { surfaceWindowOf } from './foldState'
+import { surfaceWindowOf, type CommandStateRecord, type TimelineState } from './foldState'
 
 export function serveCommand(rec: CommandStateRecord): CommandRecord {
   const copy: CommandStateRecord = { ...rec }
@@ -109,6 +108,9 @@ function detailCollectionsOf(
     fileOps: state.fileOps.map(o => ({ ...o })),
     ...(state.fileOpsFloor !== undefined ? { fileOpsFloor: state.fileOpsFloor } : {}),
     commands: state.commands.map(serveCommand),
+    ...(state.systemArchive !== undefined && state.systemArchive.length > 0
+      ? { systemArchive: state.systemArchive.map(node => ({ ...node })) }
+      : {}),
     ...(state.commandsFloor !== undefined ? { commandsFloor: state.commandsFloor } : {}),
     ...(state.commandStats !== undefined ? { commandStats: { ...state.commandStats } } : {}),
     spans: state.spans.map(s => ({ ...s })),

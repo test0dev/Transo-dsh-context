@@ -92,10 +92,7 @@ function deepseekRowsOf(ctx: Context): DeepSeekRow[] {
     const apiKeyEnv = value.apiKeyEnv
     if (typeof apiKeyEnv !== 'string' || apiKeyEnv === '') continue
     const baseURL = value.baseURL
-    deepseekRows.push({
-      apiKeyEnv,
-      baseURL: typeof baseURL === 'string' && baseURL !== '' ? baseURL : undefined,
-    })
+    deepseekRows.push({ apiKeyEnv, baseURL: typeof baseURL === 'string' && baseURL !== '' ? baseURL : undefined })
   }
   return deepseekRows
 }
@@ -190,12 +187,7 @@ export function accountBalanceOf(value: unknown): PlatformBalance | null {
   const balances = currencies.map((currency) => {
     const grantedAmount = granted.get(currency) ?? 0
     const toppedUpAmount = toppedUp.get(currency) ?? 0
-    return {
-      currency,
-      total: grantedAmount + toppedUpAmount,
-      granted: grantedAmount,
-      toppedUp: toppedUpAmount,
-    }
+    return { currency, total: grantedAmount + toppedUpAmount, granted: grantedAmount, toppedUp: toppedUpAmount }
   })
   return balances.length > 0
     ? { isAvailable: balances.some(entry => entry.total > 0), balances }
@@ -219,14 +211,14 @@ export function resetBalance(): void {
 }
 
 async function readBalance(facts: DeepSeekFacts): Promise<PlatformBalance | null> {
-  const key = facts.baseUrl + '\u0000' + facts.apiKey
+  const key = `${facts.baseUrl}\u0000${facts.apiKey}`
   const pending = inFlight.get(key)
   if (pending !== undefined) return pending
   const promise = (async () => {
     let value: PlatformBalance | null = null
     try {
-      const response = await fetcher(facts.baseUrl + '/user/balance', {
-        headers: { accept: 'application/json', authorization: 'Bearer ' + facts.apiKey },
+      const response = await fetcher(`${facts.baseUrl}/user/balance`, {
+        headers: { accept: 'application/json', authorization: `Bearer ${facts.apiKey}` },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
       if (response.ok) value = balanceOfPayload(await response.json())

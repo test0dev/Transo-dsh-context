@@ -35,17 +35,17 @@ export function usePanelBrief(sessionId: string, headSeq: number | null, wantedS
   useEffect(() => {
     if (!active || sessionId === '' || headSeq === null) {
       setLoading(false)
-      return undefined
+      return
     }
-    if (state !== null && state.sessionId === sessionId && wantedRef.current !== null
+    if (state?.sessionId === sessionId && wantedRef.current !== null
       && state.rows.some(row => row.seq === wantedRef.current)) {
       setLoading(false)
-      return undefined
+      return
     }
-    const key = sessionId + ':' + String(headSeq)
+    const key = `${sessionId}:${String(headSeq)}`
     if (loadedKey.current === key) {
       setLoading(false)
-      return undefined
+      return
     }
     const controller = new AbortController()
     setLoading(true)
@@ -68,7 +68,7 @@ export function usePanelBrief(sessionId: string, headSeq: number | null, wantedS
     void load()
     return () => { controller.abort() }
   }, [active, sessionId, headSeq, state])
-  const row = state !== null && state.sessionId === sessionId && wantedSeq !== null
+  const row = state?.sessionId === sessionId && wantedSeq !== null
     ? state.rows.find(entry => entry.seq === wantedSeq) ?? null
     : null
   return { row, loading }
@@ -79,11 +79,7 @@ function briefInputLine(node: BriefNodeFacts, conv: ConversationNodeLike | undef
   const tag = node.tag ?? (node.form === undefined ? undefined : formLabelOf(t, node.form))
   const text = node.cat === 'tool' ? (summary ?? node.text ?? '') : (node.text ?? summary ?? '')
   if ((tag === undefined || tag === '') && text === '') return null
-  return {
-    color: CAT_COLOR[node.cat],
-    ...(tag === undefined || tag === '' ? {} : { tag }),
-    text,
-  }
+  return { color: CAT_COLOR[node.cat], ...(tag === undefined || tag === '' ? {} : { tag }), text }
 }
 
 function clipPreview(text: string): string {
@@ -92,12 +88,12 @@ function clipPreview(text: string): string {
   const cut = flat.slice(0, PREVIEW_MAX)
   const last = cut.charCodeAt(cut.length - 1)
   const safe = last >= 0xD800 && last <= 0xDBFF ? cut.slice(0, -1) : cut
-  return safe.trimEnd() + '…'
+  return `${safe.trimEnd()}…`
 }
 
 function callLineOf(conv: ConversationNodeLike | undefined): string {
   return callPreviewsOf(conv)
-    .map(call => call.summary === null ? call.name : call.name + ' · ' + call.summary)
+    .map(call => call.summary === null ? call.name : `${call.name} · ${call.summary}`)
     .join(' › ')
 }
 

@@ -312,7 +312,7 @@ describe('StatsTokens', () => {
       { pct: '8.9%', label: 'Injected Context', count: '≈40' },
       { pct: '37.8%', label: 'Tool Calls', count: '≈170' },
     ]
-    expected.forEach((row, i) => assert.deepEqual(rowOf(m.container, i), row))
+    expected.forEach((row, i) => { assert.deepEqual(rowOf(m.container, i), row) })
     await m.unmount()
 
     const zh = await mount(h(makeStatsTokens(makeKit('zh'), Donut), { usage: USAGE, current: CURRENT, breakdown: null }))
@@ -508,8 +508,8 @@ describe('Donut entrance sweep', () => {
       centerTop: 'x',
     }))
     const arcs = queryAll(m.container, '.lc-donut-seg')
-    assert.equal((arcs[0] as HTMLElement).style.getPropertyValue('--lc-i'), '0')
-    assert.equal((arcs[1] as HTMLElement).style.getPropertyValue('--lc-i'), '1')
+    assert.equal((arcs[0]).style.getPropertyValue('--lc-i'), '0')
+    assert.equal((arcs[1]).style.getPropertyValue('--lc-i'), '1')
     await m.unmount()
   })
 })
@@ -580,9 +580,7 @@ function ShiftProbe(props: { anchor: number | null }): ReactElement {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const shift = useTipShift(wrapRef, tipRef, props.anchor === null ? null : { unit: 'px', value: props.anchor })
-  return h('div', { ref: wrapRef, className: 'probe-wrap' },
-    h('div', { ref: tipRef, className: 'probe-tip' }),
-    h('span', { className: 'probe-shift' }, String(shift)))
+  return h('div', { ref: wrapRef, className: 'probe-wrap' }, h('div', { ref: tipRef, className: 'probe-tip' }), h('span', { className: 'probe-shift' }, String(shift)))
 }
 
 describe('useTipShift', () => {
@@ -602,9 +600,7 @@ describe('useTipShift', () => {
       const wrapRef = useRef<HTMLDivElement>(null)
       const tipRef = useRef<HTMLDivElement>(null)
       const shift = useTipShift(wrapRef, tipRef, { unit: 'pct', value: props.leftPct })
-      return h('div', { ref: wrapRef, className: 'probe-wrap' },
-        h('div', { ref: tipRef, className: 'probe-tip' }),
-        h('span', { className: 'probe-shift' }, String(shift)))
+      return h('div', { ref: wrapRef, className: 'probe-wrap' }, h('div', { ref: tipRef, className: 'probe-tip' }), h('span', { className: 'probe-shift' }, String(shift)))
     }
     const m = await mount(h(PctProbe, { leftPct: 50 }))
     pinRect(query(m.container, '.probe-wrap'), 300)
@@ -652,16 +648,12 @@ describe('TipBubble', () => {
     assert.equal(query(bubble, '.lc-bar-tip-head').textContent, 'Used')
     assert.equal(queryAll(bubble, '.lc-bar-tip-stat-fig').length, 0)
     assert.equal(queryAll(bubble, '.lc-bar-tip-stat-sub').length, 0)
-    await m.update(h(TipBubble, {
-      ...base, content: { layout: 'stat', head: 'Used', headColor: '#123456', metric: '1.2k', meta: '5%' },
-    }))
+    await m.update(h(TipBubble, { ...base, content: { layout: 'stat', head: 'Used', headColor: '#123456', metric: '1.2k', meta: '5%' } }))
     assert.equal(queryAll(bubble, '.lc-bar-tip-dot').length, 1)
     assert.equal(query(bubble, '.lc-bar-tip-stat-head').textContent, 'Used1.2k')
     assert.equal(query(bubble, '.lc-bar-tip-stat-fig').textContent, '1.2k')
     assert.equal(query(bubble, '.lc-bar-tip-stat-sub').textContent, '5%')
-    await m.update(h(TipBubble, {
-      ...base, content: { layout: 'delta', head: 'T1 S1', figure: 'Δ +1', tone: 'up', rows: [] },
-    }))
+    await m.update(h(TipBubble, { ...base, content: { layout: 'delta', head: 'T1 S1', figure: 'Δ +1', tone: 'up', rows: [] } }))
     assert.ok(query(bubble, '.lc-bar-tip-fig').className.includes('lc-bar-tip-fig-up'))
     assert.equal(queryAll(bubble, '.lc-bar-tip-row').length, 0)
     await m.update(h(TipBubble, { ...base, content: { head: 'Plain', figure: 'v' } }))
@@ -676,9 +668,7 @@ describe('TipBubble', () => {
     const bubble = query(m.container, '.lc-bar-tip')
     assert.equal(queryAll(bubble, '.lc-bar-tip-brief-skeleton').length, 1)
     assert.equal(queryAll(bubble, '.lc-bar-tip-brief-line').length, 0)
-    await m.update(h(TipBubble, {
-      ...base, content: { layout: 'delta', head: 'T1', figure: 'Δ +1', briefLoading: true, brief: [] },
-    }))
+    await m.update(h(TipBubble, { ...base, content: { layout: 'delta', head: 'T1', figure: 'Δ +1', briefLoading: true, brief: [] } }))
     assert.equal(queryAll(bubble, '.lc-bar-tip-brief-skeleton').length, 1)
     await m.update(h(TipBubble, {
       ...base,

@@ -26,18 +26,17 @@ function textOf(blocks: unknown): string | null {
   return out.trim() === '' ? null : out
 }
 
-function systemTextOf(blocks: unknown): string | null {
+function systemContentOf(blocks: unknown): { system: string; systemBlocks: Array<{ text: string }> } | null {
   if (!Array.isArray(blocks)) return null
-  let out = ''
-  let seen = false
-  for (const b of blocks) {
-    const text = b !== null && typeof b === 'object' ? (b as { type?: unknown; text?: unknown }).text : undefined
-    if (typeof text === 'string') {
-      out += text
-      seen = true
-    }
+  let system = ''
+  const systemBlocks: Array<{ text: string }> = []
+  for (const block of blocks) {
+    const text = block !== null && typeof block === 'object' ? (block as { type?: unknown; text?: unknown }).text : undefined
+    if (typeof text !== 'string') continue
+    system += text
+    systemBlocks.push({ text })
   }
-  return seen ? out : null
+  return systemBlocks.length > 0 ? { system, systemBlocks } : null
 }
 
 function assistantBlockOf(block: unknown): Record<string, unknown> {
@@ -48,11 +47,7 @@ function assistantBlockOf(block: unknown): Record<string, unknown> {
     case 'image':
       return { kind: 'image', ...(b.attachment !== undefined ? { attachment: b.attachment } : {}) }
     case 'tool-call':
-      return {
-        kind: 'tool-call',
-        name: typeof b.name === 'string' ? b.name : '?',
-        argsRaw: b.arguments,
-      }
+      return { kind: 'tool-call', name: typeof b.name === 'string' ? b.name : '?', argsRaw: b.arguments }
     default:
       return block !== null && typeof block === 'object' ? block as Record<string, unknown> : { value: block }
   }
@@ -84,29 +79,20 @@ export function pageNodesOf(entries: readonly unknown[]): Map<number, Conversati
     }
     if (type === 'user/message') {
       const source = data.source !== null && typeof data.source === 'object' ? data.source as Record<string, unknown> : null
-      const compactionId = source !== null
-        && source.kind === 'plugin' && typeof source.compactionId === 'string'
+      const compactionId = source?.kind === 'plugin' && typeof source.compactionId === 'string'
         ? source.compactionId
         : null
       if (compactionId !== null) {
         nodes.set(seq, { kind: 'compaction', seq, summary: summaries.get(compactionId) ?? null })
         continue
       }
-      nodes.set(seq, {
-        kind: 'user',
-        seq,
-        content: Array.isArray(data.content) ? data.content as readonly unknown[] : [],
-      })
+      nodes.set(seq, { kind: 'user', seq, content: Array.isArray(data.content) ? data.content as readonly unknown[] : [] })
       continue
     }
     if (type === 'assistant/message') {
       const message = data.message !== null && typeof data.message === 'object' ? data.message as Record<string, unknown> : null
       const content = message !== null && Array.isArray(message.content) ? message.content : []
-      nodes.set(seq, {
-        kind: 'assistant',
-        seq,
-        blocks: (content as unknown[]).map(assistantBlockOf),
-      })
+      nodes.set(seq, { kind: 'assistant', seq, blocks: (content as unknown[]).map(assistantBlockOf) })
       continue
     }
     if (type === 'tool/result') {
@@ -123,7 +109,6 @@ export function pageNodesOf(entries: readonly unknown[]): Map<number, Conversati
         content: Array.isArray(message?.content) ? message.content as readonly unknown[] : [],
         isError: message?.isError === true,
       })
-      continue
     }
   }
   return nodes
@@ -195,13 +180,8 @@ function rowsOf(response: unknown): readonly unknown[] {
 function pageReaderOf(addressOf: () => SessionAddressLike): ((seq: number) => Promise<unknown>) | undefined {
   const page = declaredPage
   if (page === undefined) return undefined
-  return (seq) => {
-    return page({
-      address: addressOf(),
-      throughSeq: seq,
-      beforeSeq: seq + 1,
-    }, new AbortController().signal)
-  }
+  return seq =>
+    page({ address: addressOf(), throughSeq: seq, beforeSeq: seq + 1 }, new AbortController().signal)
 }
 
 export function makeContentFetcher(
@@ -225,8 +205,11 @@ function headerContentOf(event: { type: string; data: Record<string, unknown> })
     const message = data.message !== null && typeof data.message === 'object'
       ? data.message as Record<string, unknown>
       : null
-    const system = systemTextOf(message?.content)
-    return system === null ? null : { system, tools: [] }
+    const content = systemContentOf(message?.content)
+    if (content !== null) return { ...content, tools: [] }
+    return message !== null && Array.isArray(message.content) && message.content.length === 0
+      ? { system: '', systemBlocks: [], tools: [] }
+      : null
   }
   const rawHeader = data.header !== null && typeof data.header === 'object'
     ? data.header as Record<string, unknown>

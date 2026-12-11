@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement } from 'react'
 import { IconAgentPresetOutlineRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CATS } from '../categories'
-import type { AgentHeads } from '../agentHeads'
-import { makeAgentHeads } from '../agentHeads'
+import { makeAgentHeads, type AgentHeads } from '../agentHeads'
 import { billedTokensOf, displayCurrencyOf, formatCost, toCurrency, type CostCurrency } from '../cost'
 import { avatarLabelsOf, avatarNameOf, type CommsAgent, type CommsRole } from '../commsModel'
 import { containHorizontalOverscroll } from '../overscroll'
@@ -12,7 +11,6 @@ import type { ViewKit } from '../viewkit'
 import type { FleetDetail } from '../../shared/types'
 import { useFleetModel } from '../fleetModel'
 import { teammateNameOf, teamMemberOf, type FleetTeam, type FleetTeamMember } from '../fleetTeam'
-import type { AgentForest, AgentNode, AgentSelfStats } from '../agentTree'
 import {
   AGENT_CARD_COMPACT_H,
   AGENT_CARD_H,
@@ -24,6 +22,9 @@ import {
   neighborhoodOf,
   pressureColorOf,
   runningOnlyForestOf,
+  type AgentForest,
+  type AgentNode,
+  type AgentSelfStats,
 } from '../agentTree'
 import { AgentInspector } from './agentInspector'
 import { AgentAvatar } from './commsAgent'
@@ -205,7 +206,7 @@ export function makeAgentGraph(
     )
 
     return (
-      <div className={'lc-card lc-agents' + (props.compact === true ? ' lc-agents-compact' : '')}>
+      <div className={`lc-card lc-agents${props.compact === true ? ' lc-agents-compact' : ''}`}>
         <div className="lc-card-title">
           <span className="lc-card-title-text">
             <IconAgentPresetOutlineRegular size={14} />
@@ -216,7 +217,7 @@ export function makeAgentGraph(
             <span className="lc-gran" role="group" aria-label={t('agents.filterLabel')}>
               <button
                 type="button"
-                className={'lc-gran-btn' + (!runningOnly ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${!runningOnly ? ' lc-gran-on' : ''}`}
                 aria-pressed={!runningOnly}
                 onClick={() => { setRunningOnly(false) }}
               >
@@ -224,7 +225,7 @@ export function makeAgentGraph(
               </button>
               <button
                 type="button"
-                className={'lc-gran-btn' + (runningOnly ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${runningOnly ? ' lc-gran-on' : ''}`}
                 aria-pressed={runningOnly}
                 onClick={() => { setRunningOnly(true) }}
               >
@@ -236,7 +237,7 @@ export function makeAgentGraph(
 
         <div className="lc-agents-chips">
           <span className="lc-agents-chip">{t('agents.chip.count', { n: forest.nodes.length })}</span>
-          <span className={'lc-agents-chip' + (runningCount > 0 ? ' lc-agents-chip-on' : '')}>
+          <span className={`lc-agents-chip${runningCount > 0 ? ' lc-agents-chip-on' : ''}`}>
             {t('agents.chip.running', { n: runningCount })}
           </span>
           {totalTokens > 0
@@ -282,9 +283,9 @@ export function makeAgentGraph(
 
         <div className="lc-agents-split">
           <div className="lc-agents-main">
-            <div className={'lc-agents-stage' + (tallFamily ? ' lc-agents-stage-tall' : '') + (showAll ? ' lc-agents-stage-all' : '')} ref={stageRef}>
+            <div className={`lc-agents-stage${tallFamily ? ' lc-agents-stage-tall' : ''}${showAll ? ' lc-agents-stage-all' : ''}`} ref={stageRef}>
               <div
-                className={'lc-agents-canvas' + (lit !== null ? ' lc-agents-focus' : '')}
+                className={`lc-agents-canvas${lit !== null ? ' lc-agents-focus' : ''}`}
                 style={{ width: layout.width, height: layout.height }}
               >
                 <svg
@@ -301,7 +302,7 @@ export function makeAgentGraph(
                     return (
                       <g key={link.to} className={on ? 'lc-agents-on' : undefined}>
                         <path
-                          className={'lc-agents-link stroke-[1.5px]' + (link.running ? ' lc-agents-link-live' : '')}
+                          className={`lc-agents-link stroke-[1.5px]${link.running ? ' lc-agents-link-live' : ''}`}
                           d={d}
                           stroke={color}
                           fill="none"
@@ -413,13 +414,13 @@ function AgentCard(props: CardProps): ReactElement {
   if (node.durationMs !== null) meta.push(fmtDurationCompact(node.durationMs))
   if (node.requests > 0) meta.push(props.t('agents.steps', { n: node.requests }))
   const selectable = props.onSelect !== undefined
-  const cls = 'lc-agent-card animate-lc-agent-in motion-reduce:animate-none'
-    + (node.isCurrent ? ' lc-agent-self' : '')
-    + (props.hovered ? ' lc-agent-hover' : '')
-    + (props.on ? ' lc-agent-on' : '')
-    + (props.dimmed ? ' lc-agent-dimmed' : '')
-    + (props.pinned ? ' lc-agent-pinned' : '')
-    + (selectable || !node.isCurrent ? ' lc-agent-clickable' : '')
+  const cls = `lc-agent-card animate-lc-agent-in motion-reduce:animate-none${
+    node.isCurrent ? ' lc-agent-self' : ''
+  }${props.hovered ? ' lc-agent-hover' : ''
+  }${props.on ? ' lc-agent-on' : ''
+  }${props.dimmed ? ' lc-agent-dimmed' : ''
+  }${props.pinned ? ' lc-agent-pinned' : ''
+  }${selectable || !node.isCurrent ? ' lc-agent-clickable' : ''}`
   return (
     <div
       className={cls}

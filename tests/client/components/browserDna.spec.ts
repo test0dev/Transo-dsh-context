@@ -12,10 +12,7 @@ describe('browserDna', () => {
 
 describe('ContextBrowser DNA mode and the open-category bar pin', () => {
   const dnaHeaders: ContextHeaders = {
-    headers: [{
-      seq: 1, time: 1000, systemTokens: 100,
-      tools: [{ name: 'bash', tokens: 50 }, { name: 'write', tokens: 25 }],
-    }],
+    headers: [{ seq: 1, time: 1000, systemTokens: 100, tools: [{ name: 'bash', tokens: 50 }, { name: 'write', tokens: 25 }] }],
   }
   const dnaData = tl({
     current: { system: 100, tools: 75, user: 20, inject: 10, skill: 0, assistant: 40, tool: 30, total: 275 },
@@ -161,8 +158,8 @@ describe('ContextBrowser DNA mode and the open-category bar pin', () => {
 
   test('clicking a band opens its exact row in the flat feed, revealed within the card only; a stale filter is cleared', async () => {
     const scrolls: unknown[] = []
-    const orig = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) { scrolls.push(arg) } as never
+    const orig = Reflect.get(Element.prototype, 'scrollIntoView')
+    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) { scrolls.push(arg) }
     try {
       const m = await mount(h(Browser, props({ data: dnaData, headers: dnaHeaders })))
       await click(dnaButton(m))
@@ -443,13 +440,9 @@ afterAll(() => {
   restoreLayout()
 })
 
-const NODES = Array.from({ length: 2_000 }, (_, i) => surfaceNode({
-  seq: i + 1, tokens: 10, time: 1_000 + i, cat: 'tool', tool: 'bash',
-}))
+const NODES = Array.from({ length: 2_000 }, (_, i) => surfaceNode({ seq: i + 1, tokens: 10, time: 1_000 + i, cat: 'tool', tool: 'bash' }))
 
-const HEADERS: ContextHeaders = {
-  headers: [{ seq: 0, time: 0, systemTokens: 100, tools: [{ name: 'bash', tokens: 50 }] }],
-}
+const HEADERS: ContextHeaders = { headers: [{ seq: 0, time: 0, systemTokens: 100, tools: [{ name: 'bash', tokens: 50 }] }] }
 
 function data() {
   return tl({
@@ -471,7 +464,7 @@ function toolHeaders(count: number): ContextHeaders {
 }
 
 function dnaRows(m: Awaited<ReturnType<typeof mount>>): HTMLElement[] {
-  return queryAll<HTMLElement>(m.container, '.lc-br-flat > [data-lc-key]')
+  return queryAll(m.container, '.lc-br-flat > [data-lc-key]')
 }
 
 function focusedKey(): string | null {
@@ -488,14 +481,14 @@ describe('ContextBrowser windowing', () => {
       assert.ok(rows.length < 2_000, `windowed rows (${rows.length})`)
       assert.ok(rows.length > 10, 'a window wide enough to scroll through')
       assert.ok(dnaRows(m).length < 2_000)
-      const pads = queryAll<HTMLElement>(m.container, '.lc-row-pad')
+      const pads = queryAll(m.container, '.lc-row-pad')
       assert.equal(pads.length, 1, 'only the tail spacer is present at the head')
       assert.ok(Number.parseFloat(pads[0].style.height) > 0)
       assert.ok(queryAll(m.container, '.lc-stacked-seg').length >= 2_000, 'the composition bar keeps every item')
-      const scroller = query<HTMLElement>(m.container, '.lc-br-scroll')
+      const scroller = query(m.container, '.lc-br-scroll')
       scroller.scrollTop = 6_000
       await act(async () => { scroller.dispatchEvent(new Event('scroll')) })
-      await until(() => queryAll<HTMLElement>(m.container, '.lc-row-pad').length === 2, 'a top pad appears after scrolling')
+      await until(() => queryAll(m.container, '.lc-row-pad').length === 2, 'a top pad appears after scrolling')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 2_000, 'scrolled window stays bounded')
       assert.ok(!dnaRows(m).some(row => row.dataset.lcKey === 'n2000'), 'the newest rows leave the window')
       await m.unmount()
@@ -516,8 +509,8 @@ describe('ContextBrowser windowing', () => {
         await act(async () => { observer.settle(ESTIMATE + (index % 4 === 0 ? 60 : 0), target, true, 500) })
       }
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 2_000, 'mixed heights stay windowed')
-      assert.ok(queryAll<HTMLElement>(m.container, '.lc-row-pad').length <= 2)
-      const first = query<HTMLElement>(m.container, '.lc-br-elem-row')
+      assert.ok(queryAll(m.container, '.lc-row-pad').length <= 2)
+      const first = query(m.container, '.lc-br-elem-row')
       await act(async () => { first.click() })
       assert.ok(queryAll(m.container, '.lc-br-content').length === 1, 'the row expands')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 2_000, 'an expanded row keeps the window')
@@ -532,11 +525,11 @@ describe('ContextBrowser windowing', () => {
     const m = await mount(h(Browser, props({ data: data(), headers: null, dna: true, onDnaChange: () => {} })))
     try {
       await until(() => queryAll(m.container, '.lc-br-flat > [data-lc-key]').length < 2_000, 'feed windowed')
-      const segs = queryAll<HTMLElement>(m.container, '.lc-br-bar .lc-stacked-seg')
+      const segs = queryAll(m.container, '.lc-br-bar .lc-stacked-seg')
       assert.ok(segs.length > 0)
       await act(async () => { segs[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
       await until(() => queryAll(m.container, '[data-lc-key="n1"]').length === 1, 'off-window echoed row mounted')
-      assert.ok(query<HTMLElement>(m.container, '.lc-br-scroll').scrollTop > 0)
+      assert.ok(query(m.container, '.lc-br-scroll').scrollTop > 0)
       await m.unmount()
     } finally {
       await m.unmount()
@@ -546,7 +539,7 @@ describe('ContextBrowser windowing', () => {
   test('a non-DNA category list is windowed and its header counts the full model', async () => {
     const m = await mount(h(Browser, props({ data: data(), headers: HEADERS })))
     try {
-      const categories = queryAll<HTMLElement>(m.container, '.lc-br-cat-row')
+      const categories = queryAll(m.container, '.lc-br-cat-row')
       assert.equal(categories[6].getAttribute('aria-expanded'), 'false')
       await act(async () => { categories[6].click() })
       assert.equal(categories[6].getAttribute('aria-expanded'), 'true')
@@ -555,11 +548,11 @@ describe('ContextBrowser windowing', () => {
       const rows = queryAll(m.container, '.lc-br-elem')
       assert.ok(rows.length < 2_000, `category rows are windowed (${rows.length})`)
       assert.ok(rows.length > 8)
-      assert.ok(queryAll<HTMLElement>(m.container, '.lc-row-pad').length >= 1)
-      const firstRow = query<HTMLElement>(m.container, '.lc-br-elem-row')
+      assert.ok(queryAll(m.container, '.lc-row-pad').length >= 1)
+      const firstRow = query(m.container, '.lc-br-elem-row')
       assert.equal(firstRow.getAttribute('aria-expanded'), 'false')
       await act(async () => { firstRow.click() })
-      assert.equal(query<HTMLElement>(m.container, '.lc-br-elem-row').getAttribute('aria-expanded'), 'true')
+      assert.equal(query(m.container, '.lc-br-elem-row').getAttribute('aria-expanded'), 'true')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 2_000, 'opening a row keeps the window')
       await m.unmount()
     } finally {
@@ -580,7 +573,7 @@ describe('ContextBrowser windowing', () => {
       })))
       await until(() => queryAll(m.container, '[data-lc-key="n1"]').length === 1, 'the focused row mounts')
       await settle(80)
-      assert.ok(query<HTMLElement>(m.container, '.lc-br-scroll').scrollTop > 0)
+      assert.ok(query(m.container, '.lc-br-scroll').scrollTop > 0)
     } finally {
       await m.unmount()
     }
@@ -610,7 +603,7 @@ describe('ContextBrowser windowing', () => {
       await act(async () => { catRow(m, 'tools').click() })
       await until(() => queryAll(m.container, '.lc-br-elem-row').length > 8, 'the tool list renders')
       assert.ok(queryAll(m.container, '.lc-br-elem').length < 500, 'tool rows are windowed')
-      const first = query<HTMLElement>(m.container, '.lc-br-elem-row')
+      const first = query(m.container, '.lc-br-elem-row')
       await act(async () => {
         first.focus()
         first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
@@ -632,17 +625,17 @@ describe('ContextBrowser windowing', () => {
     const saved = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect')!
     const rect = (top: number, height: number): DOMRect => ({
       top, y: top, bottom: top + height, left: 0, x: 0, right: 500, width: 500, height, toJSON: () => ({}),
-    } as DOMRect)
+    })
     let m: Mounted | null = null
     try {
       m = await mount(h(Browser, props({ data: tl({}), headers: toolHeaders(500) })))
-      const scroller = query<HTMLElement>(m.container, '.lc-br-scroll')
+      const scroller = query(m.container, '.lc-br-scroll')
       Object.defineProperty(proto, 'getBoundingClientRect', {
         configurable: true,
         value(this: HTMLElement): DOMRect {
           if (this.classList.contains('lc-br-scroll')) return rect(0, 400)
           if (this.classList.contains('lc-br-rows')) return rect(128 - scroller.scrollTop, 20)
-          return saved.value!.call(this)
+          return (saved.value as (this: Element) => DOMRect).call(this)
         },
       })
       scroller.scrollTop = 90
@@ -660,7 +653,7 @@ describe('ContextBrowser windowing', () => {
     const m = await mount(h(Browser, props({ data: data(), headers: null, dna: true, onDnaChange: () => {} })))
     try {
       await until(() => queryAll(m.container, '.lc-br-flat > [data-lc-key]').length < 2_000, 'feed windowed')
-      const stops = queryAll<HTMLElement>(m.container, '.lc-br-elem-row').filter(row => row.tabIndex === 0)
+      const stops = queryAll(m.container, '.lc-br-elem-row').filter(row => row.tabIndex === 0)
       assert.equal(stops.length, 1, 'one tab stop for the flat feed')
       await act(async () => {
         stops[0].focus()
@@ -683,13 +676,7 @@ describe('browserFocus', () => {
 
 describe('ContextBrowser focus bridges', () => {
   const headers: ContextHeaders = {
-    headers: [{
-      seq: 1, time: 1, systemTokens: 3,
-      tools: [
-        { name: 'beta', tokens: 50 },
-        { name: 'alpha', tokens: 10 },
-      ],
-    }],
+    headers: [{ seq: 1, time: 1, systemTokens: 3, tools: [ { name: 'beta', tokens: 50 }, { name: 'alpha', tokens: 10 } ] }],
   }
   const data = tl({
     current: { system: 10, tools: 60, user: 10, inject: 0, skill: 0, assistant: 0, tool: 0, total: 80 },
@@ -700,8 +687,8 @@ describe('ContextBrowser focus bridges', () => {
 
   test('nodeFocus selects the step, opens the node, reveals it within the card only, and clears', async () => {
     const scrolls: unknown[] = []
-    const orig = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) { scrolls.push(arg) } as never
+    const orig = Reflect.get(Element.prototype, 'scrollIntoView')
+    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) { scrolls.push(arg) }
     try {
       let handled = 0
       const m = await mount(h(Browser, props({ data, headers, convNodes })))
@@ -722,10 +709,7 @@ describe('ContextBrowser focus bridges', () => {
       })))
       assert.ok(text(query(m.container, '.lc-br-meta')).includes('Turn 1 · Step 1'))
       assert.equal(handled, 2)
-      await m.update(h(Browser, props({
-        data, headers, convNodes,
-        nodeFocus: { step: 'live', key: 'n999', cat: 'user' },
-      })))
+      await m.update(h(Browser, props({ data, headers, convNodes, nodeFocus: { step: 'live', key: 'n999', cat: 'user' } })))
       assert.equal(queryAll(m.container, '.lc-br-elem-on').length, 0)
       await m.unmount()
     } finally {
@@ -811,7 +795,7 @@ describe('ContextBrowser open-category reporting', () => {
     const assistantCat = catRow(m, 'assistant').parentElement as HTMLElement
     const chips = queryAll(assistantCat, '.lc-gran-btn')
     const answerChip = chips.find(b => text(b).includes('Answer'))
-    assert.ok(answerChip !== undefined && answerChip.className.includes('lc-gran-on'), 'the answer chip is picked')
+    assert.ok(answerChip?.className.includes('lc-gran-on'), 'the answer chip is picked')
     const shownRows = queryAll(assistantCat, '.lc-br-elem')
     assert.equal(shownRows.length, 1, 'only the textual reply survives the answer filter')
     assert.ok(text(shownRows[0]).includes('an answer'))
@@ -828,8 +812,6 @@ describe('ContextBrowser open-category reporting', () => {
     await m.unmount()
   })
 })
-
-
 
 describe('ContextBrowser step picker bounds', () => {
   test('a long session caps the option list to the newest steps and follows an older selection', async () => {

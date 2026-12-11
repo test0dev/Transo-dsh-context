@@ -21,7 +21,14 @@
   "overrides": [
     {
       "files": [
-        "src/**/*.{ts,tsx}"
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,tsx}",
+        "scripts/**/*.d.mts"
+      ],
+      "plugins": [
+        "typescript",
+        "unicorn"
       ],
       "rules": {
         "no-var": "error",
@@ -39,6 +46,45 @@
           }
         ],
         "no-useless-constructor": "error",
+        "no-unreachable": "error",
+        "no-else-return": "error",
+        "no-lonely-if": "error",
+        "no-unneeded-ternary": "error",
+        "no-useless-return": "error",
+        "no-useless-catch": "error",
+        "no-useless-concat": "error",
+        "no-useless-computed-key": "error",
+        "no-useless-rename": "error",
+        "no-useless-escape": "error",
+        "no-self-assign": "error",
+        "no-self-compare": "error",
+        "no-constant-binary-expression": "error",
+        "no-empty-pattern": "error",
+        "no-empty": [
+          "error",
+          {
+            "allowEmptyCatch": true
+          }
+        ],
+        "prefer-object-has-own": "error",
+        "prefer-optional-catch-binding": "error",
+        "prefer-template": "error",
+        "arrow-body-style": "error",
+        "prefer-arrow-callback": "error",
+        "object-shorthand": "error",
+        "max-lines": [
+          "error",
+          {
+            "max": 1000
+          }
+        ],
+        "typescript/prefer-optional-chain": "error",
+        "typescript/prefer-nullish-coalescing": [
+          "error",
+          {
+            "ignorePrimitives": true
+          }
+        ],
         "typescript/await-thenable": "error",
         "typescript/ban-ts-comment": [
           "error",
@@ -69,17 +115,10 @@
         "typescript/no-namespace": "off",
         "typescript/no-non-null-asserted-nullish-coalescing": "error",
         "typescript/no-non-null-asserted-optional-chain": "error",
-        "typescript/no-non-null-assertion": "error",
         "typescript/no-redundant-type-constituents": "error",
         "typescript/no-require-imports": "error",
         "typescript/no-this-alias": "error",
         "typescript/no-unnecessary-boolean-literal-compare": "error",
-        "typescript/no-unnecessary-condition": [
-          "error",
-          {
-            "allowConstantLoopConditions": true
-          }
-        ],
         "typescript/no-unnecessary-template-expression": "error",
         "typescript/no-unnecessary-type-arguments": "error",
         "typescript/no-unnecessary-type-assertion": "error",
@@ -97,7 +136,6 @@
         "typescript/no-unsafe-unary-minus": "error",
         "typescript/no-useless-default-assignment": "error",
         "typescript/no-wrapper-object-types": "error",
-        "typescript/only-throw-error": "error",
         "typescript/prefer-as-const": "error",
         "typescript/prefer-literal-enum-member": "error",
         "typescript/prefer-namespace-keyword": "error",
@@ -105,7 +143,6 @@
         "typescript/prefer-reduce-type-parameter": "error",
         "typescript/prefer-return-this-type": "error",
         "typescript/related-getter-setter-pairs": "error",
-        "typescript/require-await": "error",
         "typescript/restrict-plus-operands": [
           "error",
           {
@@ -116,6 +153,45 @@
             "allowRegExp": false
           }
         ],
+        "typescript/return-await": [
+          "error",
+          "error-handling-correctness-only"
+        ],
+        "typescript/triple-slash-reference": "error",
+        "typescript/unbound-method": "error",
+        "typescript/unified-signatures": "error",
+        "typescript/use-unknown-in-catch-callback-variable": "error",
+        "no-duplicate-imports": "error",
+        "no-useless-assignment": "error",
+        "unicorn/no-useless-undefined": [
+          "error",
+          {
+            "checkArguments": false
+          }
+        ],
+        "typescript/prefer-includes": "error",
+        "typescript/prefer-string-starts-ends-with": "error",
+        "no-void": "off"
+      }
+    },
+    {
+      "files": [
+        "src/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,tsx}"
+      ],
+      "plugins": [
+        "typescript"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-unnecessary-condition": [
+          "error",
+          {
+            "allowConstantLoopConditions": true
+          }
+        ],
+        "typescript/only-throw-error": "error",
+        "typescript/require-await": "error",
         "typescript/restrict-template-expressions": [
           "error",
           {
@@ -123,27 +199,81 @@
             "allowBoolean": true
           }
         ],
-        "typescript/return-await": [
-          "error",
-          "error-handling-correctness-only"
-        ],
         "typescript/switch-exhaustiveness-check": [
           "error",
           {
             "considerDefaultExhaustiveForUnions": true
           }
+        ]
+      }
+    },
+    {
+      // Fixtures reject non-Errors on purpose; projection helpers take their result type from the caller's type argument.
+      "files": [
+        "tests/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "typescript/no-this-alias": [
+          "error",
+          {
+            "allowedNames": [
+              "receiver"
+            ]
+          }
         ],
-        "typescript/triple-slash-reference": "error",
-        "typescript/unbound-method": "error",
-        "typescript/unified-signatures": "error",
-        "typescript/use-unknown-in-catch-callback-variable": "error",
-        "react/rules-of-hooks": "error",
-        "no-void": "off"
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/prefer-promise-reject-errors": "off"
       },
       "plugins": [
-        "typescript",
-        "react"
+        "typescript"
       ]
+    },
+    {
+      // Legacy-log fixtures replay dsh sessions that still read the deprecated synchronous event snapshot.
+      "files": [
+        "tests/host/index.spec.ts",
+        "tests/host/fold-events.spec.ts"
+      ],
+      "rules": {
+        "typescript/no-deprecated": [
+          "error",
+          {
+            "allow": [
+              {
+                "from": "package",
+                "name": "snapshotEvents",
+                "package": "@deepseek-ai/dsh-session"
+              }
+            ]
+          }
+        ]
+      },
+      "plugins": [
+        "typescript"
+      ]
+    },
+    {
+      "files": [
+        "tests/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "sonarjs/no-duplicate-test-title": "error"
+      },
+      "jsPlugins": [
+        "eslint-plugin-sonarjs"
+      ]
+    },
+    {
+      "files": [
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}"
+      ],
+      "plugins": [
+        "react"
+      ],
+      "rules": {
+        "react/rules-of-hooks": "error"
+      }
     },
     {
       "files": [
@@ -153,7 +283,6 @@
         "sonarjs/duplicates-in-character-class": "error",
         "sonarjs/no-all-duplicated-branches": "error",
         "sonarjs/no-duplicate-in-composite": "error",
-        "sonarjs/no-duplicate-test-title": "error",
         "sonarjs/no-identical-conditions": "error",
         "sonarjs/no-identical-expressions": "error",
         "sonarjs/no-identical-functions": "error",
@@ -182,10 +311,6 @@
           {
             "avoidEscape": true
           }
-        ],
-        "@stylistic/comma-dangle": [
-          "error",
-          "always-multiline"
         ],
         "@stylistic/eol-last": [
           "error",
@@ -237,124 +362,71 @@
     },
     {
       "files": [
-        "tests/**/*.ts"
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,tsx}",
+        "scripts/**/*.d.mts"
       ],
       "rules": {
-        "no-var": "error",
-        "prefer-const": "error",
-        "prefer-rest-params": "error",
-        "prefer-spread": "error",
-        "no-array-constructor": "error",
-        "no-unused-expressions": "error",
-        "no-unused-vars": [
+        "@stylistic/no-multiple-empty-lines": [
           "error",
           {
-            "argsIgnorePattern": "^_",
-            "varsIgnorePattern": "^_",
-            "caughtErrorsIgnorePattern": "^_"
+            "max": 1,
+            "maxBOF": 0,
+            "maxEOF": 0
           }
-        ],
-        "no-useless-constructor": "error",
-        "typescript/await-thenable": "error",
-        "typescript/ban-ts-comment": [
+        ]
+      },
+      "jsPlugins": [
+        "@stylistic/eslint-plugin"
+      ]
+    },
+    {
+      "files": [
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,tsx}",
+        "scripts/**/*.d.mts"
+      ],
+      "rules": {
+        "@stylistic/comma-dangle": [
           "error",
-          {
-            "minimumDescriptionLength": 10
-          }
+          "always-multiline"
         ],
-        "typescript/no-array-delete": "error",
-        "typescript/no-base-to-string": "error",
-        "typescript/no-confusing-void-expression": "error",
-        "typescript/no-deprecated": "error",
-        "typescript/no-duplicate-enum-values": "error",
-        "typescript/no-duplicate-type-constituents": "error",
-        "typescript/no-dynamic-delete": "error",
-        "typescript/no-empty-object-type": "off",
-        "typescript/no-explicit-any": "error",
-        "typescript/no-extra-non-null-assertion": "error",
-        "typescript/no-extraneous-class": "error",
-        "typescript/no-floating-promises": "error",
-        "typescript/no-for-in-array": "error",
-        "typescript/no-implied-eval": "error",
-        "typescript/no-invalid-void-type": "off",
-        "typescript/no-meaningless-void-operator": "error",
-        "typescript/no-misused-new": "error",
-        "typescript/no-misused-promises": "error",
-        "typescript/no-misused-spread": "error",
-        "typescript/no-mixed-enums": "error",
-        "typescript/no-namespace": "off",
-        "typescript/no-non-null-asserted-nullish-coalescing": "error",
-        "typescript/no-non-null-asserted-optional-chain": "error",
-        "typescript/no-non-null-assertion": "error",
-        "typescript/no-redundant-type-constituents": "error",
-        "typescript/no-require-imports": "error",
-        "typescript/no-this-alias": "error",
-        "typescript/no-unnecessary-boolean-literal-compare": "error",
-        "typescript/no-unnecessary-condition": [
+        "@stylistic/function-call-argument-newline": [
           "error",
-          {
-            "allowConstantLoopConditions": true
-          }
+          "consistent"
         ],
-        "typescript/no-unnecessary-template-expression": "error",
-        "typescript/no-unnecessary-type-arguments": "error",
-        "typescript/no-unnecessary-type-assertion": "error",
-        "typescript/no-unnecessary-type-constraint": "error",
-        "typescript/no-unnecessary-type-conversion": "error",
-        "typescript/no-unnecessary-type-parameters": "error",
-        "typescript/no-unsafe-argument": "error",
-        "typescript/no-unsafe-assignment": "error",
-        "typescript/no-unsafe-call": "error",
-        "typescript/no-unsafe-declaration-merging": "error",
-        "typescript/no-unsafe-enum-comparison": "error",
-        "typescript/no-unsafe-function-type": "error",
-        "typescript/no-unsafe-member-access": "error",
-        "typescript/no-unsafe-return": "error",
-        "typescript/no-unsafe-unary-minus": "error",
-        "typescript/no-useless-default-assignment": "error",
-        "typescript/no-wrapper-object-types": "error",
-        "typescript/only-throw-error": "error",
-        "typescript/prefer-as-const": "error",
-        "typescript/prefer-literal-enum-member": "error",
-        "typescript/prefer-namespace-keyword": "error",
-        "typescript/prefer-promise-reject-errors": "error",
-        "typescript/prefer-reduce-type-parameter": "error",
-        "typescript/prefer-return-this-type": "error",
-        "typescript/related-getter-setter-pairs": "error",
-        "typescript/require-await": "error",
-        "typescript/restrict-plus-operands": [
+        "@stylistic/array-bracket-newline": [
           "error",
-          {
-            "allowAny": false,
-            "allowBoolean": false,
-            "allowNullish": false,
-            "allowNumberAndString": false,
-            "allowRegExp": false
-          }
+          "consistent"
         ],
-        "typescript/restrict-template-expressions": [
+        "@stylistic/template-curly-spacing": [
           "error",
-          {
-            "allowNumber": true,
-            "allowBoolean": true
-          }
-        ],
-        "typescript/return-await": [
-          "error",
-          "error-handling-correctness-only"
-        ],
-        "typescript/switch-exhaustiveness-check": [
-          "error",
-          {
-            "considerDefaultExhaustiveForUnions": true
-          }
-        ],
-        "typescript/triple-slash-reference": "error",
-        "typescript/unbound-method": "error",
-        "typescript/unified-signatures": "error",
-        "typescript/use-unknown-in-catch-callback-variable": "error",
-        "no-void": "off"
-      }
+          "never"
+        ]
+      },
+      "jsPlugins": [
+        "@stylistic/eslint-plugin"
+      ]
+    },
+    {
+      "files": [
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,tsx}",
+        "scripts/**/*.d.mts"
+      ],
+      "rules": {
+        "sonarjs/no-unused-function-argument": "error",
+        "sonarjs/no-collapsible-if": "error",
+        "sonarjs/no-dead-store": "error",
+        "sonarjs/no-redundant-jump": "error",
+        "sonarjs/no-redundant-optional": "error"
+      },
+      "jsPlugins": [
+        "eslint-plugin-sonarjs"
+      ]
     }
   ]
 }

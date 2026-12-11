@@ -30,7 +30,7 @@ export function useBrowserDelta(input: BrowserDeltaInput): BrowserDelta {
   useEffect(() => {
     if (fetchDelta === undefined || (seq === null && baseSeq === null)) {
       setDeltaRead(null)
-      return undefined
+      return
     }
     let cancelled = false
     setDeltaRead(null)
@@ -40,7 +40,7 @@ export function useBrowserDelta(input: BrowserDeltaInput): BrowserDelta {
     )
     return () => { cancelled = true }
   }, [fetchDelta, seq, baseSeq, noFetch, deltaKey])
-  const settled = deltaRead !== null && deltaRead.key === deltaKey
+  const settled = deltaRead?.key === deltaKey
   const hostDelta = settled ? deltaRead.value : null
   const inc = useMemo(() => (hostDelta === null ? null : incrementOfDelta(hostDelta)), [hostDelta])
   const view = useMemo<Assembled | null>(() => (hostDelta === null || seq === null

@@ -64,7 +64,7 @@ export interface PulseHeaderProps {
   t: ViewKit['t']
 }
 
-export const PulseHeader = memo(function PulseHeader(props: PulseHeaderProps): ReactElement {
+export const PulseHeader = memo((props: PulseHeaderProps): ReactElement => {
   const { t } = props
   const stats = [
     ['agents', props.agentCount, t('fleet.pulse.agents')],
@@ -109,7 +109,7 @@ const WORK_SUBJECT_MAX = 60
 
 function workSubjectOf(prompt: string | undefined, fallback: string): string {
   return prompt !== undefined && prompt !== ''
-    ? previewOf(prompt.length > WORK_SUBJECT_MAX ? prompt.slice(0, WORK_SUBJECT_MAX) + '…' : prompt)
+    ? previewOf(prompt.length > WORK_SUBJECT_MAX ? `${prompt.slice(0, WORK_SUBJECT_MAX)}…` : prompt)
     : fallback
 }
 
@@ -137,7 +137,7 @@ function agentStateLabelOf(state: NonNullable<PulseWorkItem['ownerState']>, t: V
 function AgentStatePill(props: { state: PulseWorkItem['ownerState']; t: ViewKit['t'] }): ReactElement {
   const { state, t } = props
   return (
-    <span className={'lc-pulse-work-agent-state lc-pulse-work-agent-state-' + (state ?? 'unknown')}>
+    <span className={`lc-pulse-work-agent-state lc-pulse-work-agent-state-${state ?? 'unknown'}`}>
       <StateDot state={state !== undefined ? agentStateDotOf(state) : 'idle'} size={8} />
       <span>{state !== undefined ? agentStateLabelOf(state, t) : t('fleet.pulse.statusUnknown')}</span>
     </span>
@@ -201,18 +201,13 @@ function workSegmentsOf(groups: readonly PulseWorkGroup[]): WorkSegment[] {
       continue
     }
     for (let from = 0; from < group.items.length; from += WORK_SEGMENT_MAX) {
-      segments.push({
-        key: `${group.key}#${from}`,
-        group,
-        from,
-        to: Math.min(from + WORK_SEGMENT_MAX, group.items.length) - 1,
-      })
+      segments.push({ key: `${group.key}#${from}`, group, from, to: Math.min(from + WORK_SEGMENT_MAX, group.items.length) - 1 })
     }
   }
   return segments
 }
 
-const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElement {
+const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
   const { t } = props
   const [phase, setPhase] = useState<'all' | PulseWorkPhase>('all')
   const itemRefs = useRef(new Map<string, HTMLLIElement>())
@@ -239,12 +234,7 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
   const dependencyChain = focusedItem?.kind === 'team'
     ? pulseDependencyChainOf(props.items, focusedItem.id)
     : new Set<string>()
-  const counts: Record<'all' | PulseWorkPhase, number> = {
-    all: props.visibleItems.length,
-    in_progress: 0,
-    pending: 0,
-    completed: 0,
-  }
+  const counts: Record<'all' | PulseWorkPhase, number> = { all: props.visibleItems.length, in_progress: 0, pending: 0, completed: 0 }
   for (const item of props.visibleItems) counts[pulseWorkPhaseOf(item)] += 1
   useEffect(() => {
     if (focusedItem === undefined || phase === 'all' || pulseWorkPhaseOf(focusedItem) === phase) return
@@ -291,7 +281,7 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
       <div className="lc-pulse-work-filters" role="group" aria-label={t('fleet.tasks.filterLabel')}>
         <button
           type="button"
-          className={'lc-gran-btn' + (phase === 'all' ? ' lc-gran-on' : '')}
+          className={`lc-gran-btn${phase === 'all' ? ' lc-gran-on' : ''}`}
           data-work-phase="all"
           aria-pressed={phase === 'all'}
           onClick={() => { setPhase('all') }}
@@ -304,7 +294,7 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
             <button
               key={entry}
               type="button"
-              className={'lc-gran-btn' + (on ? ' lc-gran-on' : '')}
+              className={`lc-gran-btn${on ? ' lc-gran-on' : ''}`}
               data-work-phase={entry}
               aria-pressed={on}
               onClick={() => { setPhase(entry) }}
@@ -329,7 +319,7 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
               <section
                 key={segment.key}
                 ref={scope.measure(segment.key)}
-                className={'lc-pulse-work-group' + (agentOnly ? ' lc-pulse-work-group-agent' : '')}
+                className={`lc-pulse-work-group${agentOnly ? ' lc-pulse-work-group-agent' : ''}`}
                 data-owner-group={group.key}
                 style={{ '--lc-owner-hue': hue } as CSSProperties}
               >
@@ -378,13 +368,17 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
                           if (el !== null) itemRefs.current.set(item.key, el)
                           else itemRefs.current.delete(item.key)
                         }}
-                        className={'lc-pulse-work-item' + (focused ? ' lc-pulse-work-focused' : '')
-                          + (item.kind === 'team' && dependencyChain.has(item.id) ? ' lc-pulse-work-chain' : '')
-                          + (ownerSelected ? ' lc-pulse-work-related' : '')
-                          + (item.kind === 'team' && props.hoveredTaskId === item.id ? ' lc-pulse-work-task-hover' : '')
-                          + (ownerLinked ? ' lc-pulse-work-linked' : '')}
+                        className={`lc-pulse-work-item${focused ? ' lc-pulse-work-focused' : ''
+                        }${item.kind === 'team' && dependencyChain.has(item.id) ? ' lc-pulse-work-chain' : ''
+                        }${ownerSelected ? ' lc-pulse-work-related' : ''
+                        }${item.kind === 'team' && props.hoveredTaskId === item.id ? ' lc-pulse-work-task-hover' : ''
+                        }${ownerLinked ? ' lc-pulse-work-linked' : ''}`}
                         data-task={item.id}
                         style={{ '--lc-owner-hue': owner?.hue ?? 'var(--dsw-alias-border-l2)' } as CSSProperties}
+                        onClick={(ev) => {
+                          if ((ev.target as HTMLElement).closest('button, .lc-pulse-work-detail')) return
+                          props.onFocus(item)
+                        }}
                         onMouseEnter={() => { if (item.kind === 'team') props.onHoverTask(item.id) }}
                         onMouseLeave={() => { if (item.kind === 'team') props.onHoverTask(null) }}
                       >
@@ -413,7 +407,7 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
                               ? <span className="lc-pulse-work-id" title={`${item.id} · ${item.subject}`}>{pulseTaskBadgeOf(item.id)}</span>
                               : <span className="lc-pulse-work-kind-badge" title={item.id}>{t('fleet.pulse.delegationShort')}</span>}
                             <span
-                              className={'lc-pulse-work-subject' + (item.kind === 'agent' ? ' lc-pulse-work-subject-agent' : '')}
+                              className={`lc-pulse-work-subject${item.kind === 'agent' ? ' lc-pulse-work-subject-agent' : ''}`}
                               title={subject}
                             >{subject}</span>
                           </button>
@@ -424,15 +418,12 @@ const PulseTasks = memo(function PulseTasks(props: PulseTasksProps): ReactElemen
                                 <span>{t(`fleet.task.${item.status}`)}</span>
                               </span>
                             ) : null}
-                            <button
-                              type="button"
+                            <span
                               className="lc-pulse-work-chev"
-                              aria-expanded={focused}
-                              aria-label={t(focused ? 'fleet.collapse' : 'fleet.expand')}
-                              onClick={() => { props.onFocus(item) }}
+                              aria-hidden="true"
                             >
                               {focused ? <IconChevronUp size={11} /> : <IconChevronDown size={11} />}
-                            </button>
+                            </span>
                           </span>
                         </div>
                         {!focused && item.kind === 'team' && item.description !== undefined ? (
@@ -589,7 +580,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
       const to = agentOf(item.to)
       const prompt = item.kind === 'delegation' ? agentPromptOf(props.details, item.delegation.to) : undefined
       return [...pulseEventMatchesOf(item), prompt, from.name, to.name]
-        .some(value => value !== undefined && value.toLowerCase().includes(needle))
+        .some(value => value?.toLowerCase().includes(needle))
     })
   }, [agentOf, kind, query, props.details, scopedEvents])
   const visibleRows = useMemo(() => pulseEventRowsOf(visibleEvents), [visibleEvents])
@@ -652,7 +643,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
       const owner = item.ownerId !== undefined ? agentOf(item.ownerId).name : undefined
       const prompt = item.kind === 'agent' && item.ownerId !== undefined ? agentPromptOf(props.details, item.ownerId) : undefined
       return [item.id, item.subject, item.ownerName, owner, item.description, workSubjectOf(prompt, item.subject)]
-        .some(value => value !== undefined && value.toLowerCase().includes(needle))
+        .some(value => value?.toLowerCase().includes(needle))
     })
   }, [agentOf, props.details, selectedAgent, workItems, workQuery])
   const selectedItem = useMemo(() => {
@@ -670,7 +661,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
   }, [props.focusMember])
   useEffect(() => {
     if (hoveredAgent === null) return
-    if (props.forest !== null && props.forest.nodes.some(node => node.id === hoveredAgent)) return
+    if (props.forest?.nodes.some(node => node.id === hoveredAgent)) return
     setHoveredAgent(null)
   }, [hoveredAgent, props.forest])
   const selectAgent = useCallback((id: string): void => {
@@ -724,7 +715,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
         onRetry={() => { props.details.retryFamily() }}
         t={t}
       />
-      <div className={'lc-pulse-main' + (props.forest !== null ? ' lc-pulse-main-graph' : '')}>
+      <div className={`lc-pulse-main${props.forest !== null ? ' lc-pulse-main-graph' : ''}`}>
         {props.forest !== null ? (
           <div className="lc-col-graph">
             <Graph

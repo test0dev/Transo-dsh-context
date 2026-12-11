@@ -1,7 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { CachedSnapshotFace, ListRecordLike, SessionQueryFace, SnapshotProjectionsFace } from './faces'
-import type { FoldBounds } from './config'
-import { resolveBounds } from './config'
+import { resolveBounds, type FoldBounds } from './config'
 import { type ColdReadGate, makeColdReadGate } from './coldRead'
 import { foldLog } from './detailShadow'
 import { buildTimelineHead } from './foldWire'
@@ -163,7 +162,7 @@ export function watchHeadsChannel(ctx: Context, options: HeadsRouteOptions = {})
                 picked = null
               }
             }
-            if (picked === null) picked = materializedHeadOf(materialized.get(id), cost)
+            picked ??= materializedHeadOf(materialized.get(id), cost)
             if (picked === null && !materializedStale.has(id)) {
               const header = await headerOf(id)
               if (header !== undefined) {

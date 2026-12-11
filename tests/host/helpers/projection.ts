@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import type { Config } from '../../../src/host/config'
-import { resolveBounds } from '../../../src/host/config'
+import { resolveBounds, type Config } from '../../../src/host/config'
 import { applyTimeline, type TimelineEvent, type TimelineState } from '../../../src/host/fold'
-import type { RequestRecord } from '../../../src/shared/types'
+import type { ContextTimeline, RequestRecord } from '../../../src/shared/types'
 import { buildTimelineView } from '../../../src/host/foldWire'
-import type { ContextTimeline } from '../../../src/shared/types'
 import { createTimelineState } from '../../../src/host/foldState'
 import { createContextTimelineDefinition } from '../../../src/host/timeline'
 
@@ -55,7 +53,7 @@ export function snapshotJson(value: unknown, ancestors: Set<object> = new Set())
       }
       return out
     }
-    const proto = Object.getPrototypeOf(value)
+    const proto = Object.getPrototypeOf(value) as unknown
     if (proto !== Object.prototype && proto !== null) return undefined
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(value)) {

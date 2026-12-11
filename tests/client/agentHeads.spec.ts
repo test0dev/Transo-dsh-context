@@ -13,6 +13,11 @@ import { layoutPulse, pulseDependencyChainOf, pulseEventGroupOf, pulseEventItems
 
 describe('agentHeads', () => {
 
+type AgentHeads = ReturnType<typeof makeAgentHeads>
+
+const headOfManyOf = (heads: AgentHeads): NonNullable<AgentHeads['headOfMany']> =>
+  Reflect.get(heads, 'headOfMany') as NonNullable<AgentHeads['headOfMany']>
+
 function headResponse(model = 'deepseek-v4-flash'): unknown {
   return {
     ok: true,
@@ -42,11 +47,7 @@ describe('makeHeadFetcher', () => {
     assert.equal(makeHeadFetcher(''), undefined)
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }))
     await assert.rejects(makeHeadFetcher('s1')!())
-    vi.stubGlobal('fetch', async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ ok: true, value: { rev: 1, head: 7 } }),
-    }))
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ok: true, value: { rev: 1, head: 7 } }) }))
     await assert.rejects(makeHeadFetcher('s1')!(), /malformed/)
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ok: false }) }))
     await assert.rejects(makeHeadFetcher('s1')!())
@@ -86,7 +87,7 @@ describe('makeAgentHeads', () => {
     vi.stubGlobal('fetch', () => {
       calls++
       return new Promise((resolve) => {
-        release = () => resolve(headResponse())
+        release = () => { resolve(headResponse()) }
       })
     })
     const heads = makeAgentHeads()
@@ -138,7 +139,6 @@ describe('makeAgentHeads', () => {
     assert.deepEqual(fetched, ['huge-0', 'huge-1', 'huge-0'], 'the first oversized head was demoted by the byte budget')
   })
 })
-
 
 describe('useSessionsSnapshot coalescing', () => {
   test('a missing face reads null and subscribes to nothing', async () => {
@@ -214,7 +214,6 @@ describe('useSessionsSnapshot coalescing', () => {
   })
 })
 
-
 describe('headsOf and the batch heads channel', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
@@ -253,12 +252,12 @@ describe('headsOf and the batch heads channel', () => {
   test('headOfMany batches the cold ids once, joins concurrent asks, and replays cached heads', async () => {
     const bodies: { ids?: string[] }[] = []
     vi.stubGlobal('fetch', async (_url: unknown, init: { body: string }) => {
-      bodies.push(JSON.parse(init.body))
-      return batchResponse(JSON.parse(init.body).ids)
+      const body = JSON.parse(init.body) as { ids: string[] }
+      bodies.push(body)
+      return batchResponse(body.ids)
     })
     const heads = makeAgentHeads()
-    const many = heads.headOfMany
-    assert.ok(many !== undefined)
+    const many = headOfManyOf(heads)
     const first = await many.call(heads, ['a', 'b'])
     assert.deepEqual([...first.keys()].sort(), ['a', 'b'])
     assert.deepEqual(bodies, [{ ids: ['a', 'b'] }])
@@ -272,11 +271,12 @@ describe('headsOf and the batch heads channel', () => {
   test('a wide fleet splits its head reads into 64-id chunks', async () => {
     const bodies: { ids: string[] }[] = []
     vi.stubGlobal('fetch', async (_url: unknown, init: { body: string }) => {
-      bodies.push(JSON.parse(init.body))
-      return batchResponse(JSON.parse(init.body).ids)
+      const body = JSON.parse(init.body) as { ids: string[] }
+      bodies.push(body)
+      return batchResponse(body.ids)
     })
     const heads = makeAgentHeads()
-    const ids = Array.from({ length: 130 }, (_, i) => 'wide-' + i)
+    const ids = Array.from({ length: 130 }, (_, i) => `wide-${i}`)
     const reads = await heads.headOfMany!(ids)
     assert.equal(reads.size, 130, 'every child head lands')
     assert.deepEqual(bodies.map(body => body.ids.length), [64, 64, 2])
@@ -291,7 +291,7 @@ describe('headsOf and the batch heads channel', () => {
       pending.push({ resolve, reject })
     }))
     const heads = makeAgentHeads()
-    const many = heads.headOfMany!
+    const many = headOfManyOf(heads)
     const batch = many.call(heads, ['b1', 'b2'])
     invalidate('heads')
     const fresh = many.call(heads, ['b1'])
@@ -314,11 +314,11 @@ describe('headsOf and the batch heads channel', () => {
     vi.stubGlobal('fetch', () => {
       calls++
       return new Promise((resolve) => {
-        release = () => resolve(batchResponse(['x']))
+        release = () => { resolve(batchResponse(['x'])) }
       })
     })
     const heads = makeAgentHeads()
-    const many = heads.headOfMany!
+    const many = headOfManyOf(heads)
     const one = many.call(heads, ['x'])
     const two = many.call(heads, ['x'])
     await Promise.resolve()
@@ -332,11 +332,11 @@ describe('headsOf and the batch heads channel', () => {
   test('a batch joins a single in-flight read and drops a null head', async () => {
     let release!: () => void
     vi.stubGlobal('fetch', () => new Promise((resolve) => {
-      release = () => resolve({ ok: true, status: 200, json: async () => ({ ok: true, value: null }) })
+      release = () => { resolve({ ok: true, status: 200, json: async () => ({ ok: true, value: null }) }) }
     }))
     const heads = makeAgentHeads()
     const single = heads.headOf('x')
-    const many = heads.headOfMany!
+    const many = headOfManyOf(heads)
     const joined = many.call(heads, ['x'])
     release()
     assert.equal(await single, null)
@@ -350,7 +350,7 @@ describe('headsOf and the batch heads channel', () => {
       return batchResponse(['x'])
     })
     const heads = makeAgentHeads()
-    const many = heads.headOfMany!
+    const many = headOfManyOf(heads)
     await assert.rejects(many.call(heads, ['x']), /offline/)
     fail = false
     const retried = await many.call(heads, ['x'])
@@ -364,7 +364,6 @@ describe('headsOf and the batch heads channel', () => {
     assert.equal(again.size, 0)
   })
 })
-
 
 describe('readHeads — the batch-or-single seam', () => {
   const timeline = (): never => ({ ok: true, current: { system: 0, tools: 0, user: 1, inject: 0, skill: 0, assistant: 0, tool: 0, total: 1 }, requests: [], events: [], nodes: [], droppedNodes: 0, archive: [] }) as never
@@ -405,7 +404,7 @@ describe('makeAgentHeads freshness', () => {
     let calls = 0
     vi.stubGlobal('fetch', async () => {
       calls++
-      return headResponse('m' + String(calls))
+      return headResponse(`m${String(calls)}`)
     })
     const heads = makeAgentHeads()
     assert.equal((await heads.headOf('s1'))?.model, 'm1')
@@ -516,7 +515,7 @@ describe('makeAgentHeads per-id detail fallback', () => {
   }
 
   test('missing batch heads land through the per-id head read and are cached', async () => {
-    const log = stubRoutes(async id => ({ rev: 1, head: { ok: true, current: { system: 1, tools: 2, user: 3, inject: 0, skill: 0, assistant: 4, tool: 0, total: 10 }, model: 'detail-' + id } }))
+    const log = stubRoutes(async id => ({ rev: 1, head: { ok: true, current: { system: 1, tools: 2, user: 3, inject: 0, skill: 0, assistant: 4, tool: 0, total: 10 }, model: `detail-${id}` } }))
     const heads = makeAgentHeads()
     const reads = await heads.headOfMany!(['a', 'b'])
     assert.deepEqual([...reads.keys()].sort(), ['a', 'b'])
@@ -698,10 +697,7 @@ describe('pulse lane layout', () => {
 })
 
 describe('pulse lane visibility', () => {
-  const lanes = Array.from({ length: 10 }, (_, index) => ({
-    agent: agent(`a${index}`, `Agent ${index}`),
-    active: index === 1,
-  }))
+  const lanes = Array.from({ length: 10 }, (_, index) => ({ agent: agent(`a${index}`, `Agent ${index}`), active: index === 1 }))
 
   test('folds quiet lanes around active traffic', () => {
     const rows = [row(1, 'traffic', 'a2', 'a3')]

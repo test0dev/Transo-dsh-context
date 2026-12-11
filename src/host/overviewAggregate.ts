@@ -49,7 +49,6 @@ export interface Filters {
   pick: OverviewPick | null
 }
 
-
 export function windowOf(
   range: OverviewRange,
   day: string | null,
@@ -130,7 +129,7 @@ export function matches(row: HostRow, filters: Filters): boolean {
   }
   if (filters.query !== '') {
     const inTitle = row.session.title.toLowerCase().includes(filters.query)
-    const inCwd = row.session.cwd !== undefined && row.session.cwd.toLowerCase().includes(filters.query)
+    const inCwd = row.session.cwd?.toLowerCase().includes(filters.query)
     const lastUser = row.session.timeline?.lastUser
     const inLastUser = typeof lastUser === 'string' && lastUser.toLowerCase().includes(filters.query)
     if (!inTitle && !inCwd && !inLastUser) return false
@@ -446,4 +445,3 @@ export function tallyStatsOf(rows: readonly HostRow[], filters: Filters, field: 
     || (right.last - left.last)
     || (left.name < right.name ? -1 : 1))
 }
-

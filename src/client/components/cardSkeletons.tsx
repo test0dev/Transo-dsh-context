@@ -46,7 +46,7 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
           </span>
           <div className="lc-kinds @max-[380px]/lc-card:flex-wrap">
             {EVENT_FILTERS.map(k => (
-              <span key={k} className={'lc-gran-btn lc-kind-' + k + (k === 'all' ? ' lc-gran-on' : '')}>
+              <span key={k} className={`lc-gran-btn lc-kind-${k}${k === 'all' ? ' lc-gran-on' : ''}`}>
                 {eventFilterLabelOf(t, k)}
                 <span className="lc-kind-n">0</span>
               </span>
@@ -69,7 +69,7 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
           <div className="lc-gran lc-fa-chips @max-[380px]/lc-card:flex-wrap">
             {FILE_KINDS.map(k => (
               <span key={k} className="lc-gran-btn">
-                {t('files.kind.' + k)}
+                {t(`files.kind.${k}`)}
                 <b className="lc-fa-n">0</b>
               </span>
             ))}
@@ -79,7 +79,7 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
           <div className="lc-fa-ctl">
             <span className="lc-searchbox"><span className="lc-skel-bar lc-skel-search" /></span>
             <span className="lc-gran lc-fa-sort">
-              {FILE_SORTS.map(k => <span key={k} className="lc-gran-btn">{t('files.sort.' + k)}</span>)}
+              {FILE_SORTS.map(k => <span key={k} className="lc-gran-btn">{t(`files.sort.${k}`)}</span>)}
             </span>
           </div>
           <LoadingLane />
@@ -98,7 +98,7 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
           <div className="lc-gran lc-cmd-chips @max-[380px]/lc-card:flex-wrap">
             {COMMAND_FILTERS.map(f => (
               <span key={f} className="lc-gran-btn">
-                {t('cmds.filter.' + f)}
+                {t(`cmds.filter.${f}`)}
                 <b className="lc-fa-n">0</b>
               </span>
             ))}
@@ -118,7 +118,7 @@ export function makeCardSkeletons(kit: ViewKit): CardSkeletons {
           </span>
           <span className="lc-card-sub">{t('tc.calls', { n: 0 })}</span>
           <div className="lc-gran">
-            {TOOL_CALL_SORTS.map(k => <span key={k} className="lc-gran-btn">{t('tc.sort.' + k)}</span>)}
+            {TOOL_CALL_SORTS.map(k => <span key={k} className="lc-gran-btn">{t(`tc.sort.${k}`)}</span>)}
           </div>
         </div>
         <LoadingLane className="lc-tc-lane" />

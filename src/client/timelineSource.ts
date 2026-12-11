@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ContextTimeline } from '../shared/types'
 import { noteCostPending } from './costRefresh'
-import type { SessionStandardProps } from './services'
-import { projectionOf, timelineOf } from './services'
+import { projectionOf, timelineOf, type SessionStandardProps } from './services'
 import { detailStoreOf, EMPTY_SNAP, type DetailState, type FactPart, type FactWindow } from './detailStore'
 
 export { DetailStore, detailBytesOf, detailStoreOf, resetTimelineDetailStores, EMPTY_SNAP } from './detailStore'
@@ -55,7 +54,7 @@ export function useTimelineSource(props: SessionStandardProps): TimelineSource {
       noteCostPending(head.costRead)
       return { data: head, detailState: 'legacy', retryDetail: noopRetry, ensurePart: noopEnsurePart, ensureHistory: noopEnsureHistory }
     }
-    const base = head !== null ? head : detail !== null ? detail.head ?? null : null
+    const base = head ?? detail?.head ?? null
     if (base === null) {
       const failed = store !== null && (snap.failed || detail !== null)
       return { data: null, detailState: failed ? 'failed' : 'loading', retryDetail: retry, ensurePart, ensureHistory }

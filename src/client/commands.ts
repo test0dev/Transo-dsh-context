@@ -1,6 +1,7 @@
 import type { CommandRecord, CommandStats, SurfaceNode } from '../shared/types'
-import { commandProgramsOf, commandTool, programOfCommand, firstLineOf, hideableCdPrefix, shapeOfCmd } from '../shared/commands'
-import type { CommandShape } from '../shared/commands'
+import {
+  commandProgramsOf, commandTool, programOfCommand, firstLineOf, hideableCdPrefix, shapeOfCmd, type CommandShape,
+} from '../shared/commands'
 
 export type Command = CommandRecord
 export type CommandFilter = 'all' | 'failed' | 'slow' | 'background'
@@ -85,8 +86,8 @@ export function matchesQuery(rec: CommandRecord, q: string, program: string | re
   if (q === '') return true
   const needle = q.toLowerCase()
   if ((rec.cmd ?? '').toLowerCase().includes(needle)) return true
-  if (rec.description !== undefined && rec.description.toLowerCase().includes(needle)) return true
-  if (rec.cwd !== undefined && rec.cwd.toLowerCase().includes(needle)) return true
+  if (rec.description?.toLowerCase().includes(needle)) return true
+  if (rec.cwd?.toLowerCase().includes(needle)) return true
   const programs = typeof program === 'string' ? [program] : program
   return programs.some(name => name.toLowerCase().includes(needle))
 }

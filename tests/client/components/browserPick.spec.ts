@@ -21,12 +21,7 @@ function Harness(props: { initial?: string; onChange?: (next: string) => void })
   return h(StepPick, {
     value,
     options: OPTIONS,
-    search: {
-      filter: searchOptions,
-      placeholder: 'Filter steps…',
-      emptyLabel: 'No matching steps',
-      clearLabel: 'Clear input',
-    },
+    search: { filter: searchOptions, placeholder: 'Filter steps…', emptyLabel: 'No matching steps', clearLabel: 'Clear input' },
     ariaLabel: 'Pick a step',
     onChange: (next) => { setValue(next); props.onChange?.(next) },
   })
@@ -249,7 +244,7 @@ describe('StepPick', () => {
 
   test('hover moves the highlight, a value outside the window still shows, and rows scroll into view', async () => {
     const scroll = vi.fn()
-    const original = Element.prototype.scrollIntoView
+    const original = Reflect.get(Element.prototype, 'scrollIntoView')
     const m = await mount(h(Harness, { initial: '99' }))
     try {
       Element.prototype.scrollIntoView = scroll

@@ -2,8 +2,7 @@ import { z } from 'zod'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import type { WiredProjection } from './projection'
 import { dispatchedSkillOf, skillNameOf } from './fold'
-import { addBilledUsage, copyCostUsage, durOf, tokenCountOf } from './foldMetering'
-import type { BilledUsage, UsageLike } from './foldMetering'
+import { addBilledUsage, copyCostUsage, durOf, tokenCountOf, type BilledUsage, type UsageLike } from './foldMetering'
 import { costUsageSchema } from './timeline'
 import { commandProgramOf } from '../shared/commands'
 import { dayKeyOf } from '../shared/days'
@@ -38,10 +37,7 @@ export interface ActivityState {
   skillCalls?: string[]
 }
 
-const activityTallySchema = z.object({
-  n: z.number().int().nonnegative(),
-  last: z.number(),
-}).strict()
+const activityTallySchema = z.object({ n: z.number().int().nonnegative(), last: z.number() }).strict()
 
 const toolStartSchema = z.object({
   start: z.number().nonnegative(),
@@ -155,7 +151,7 @@ function withToolStart(state: ActivityState, callId: string, name: string | unde
   const day = dayKeyOf(state.stepStart ?? start)
   if (day === null) return state
   const prev = toolStartOf(state, callId)
-  if (prev !== undefined && prev.start === start && prev.day === day && prev.name === name) return state
+  if (prev?.start === start && prev.day === day && prev.name === name) return state
   const starts: Record<string, ToolStart | undefined> = {
     ...state.toolStarts,
     [callId]: { start, day, ...(name !== undefined ? { name } : {}) },
@@ -170,10 +166,7 @@ function withToolStart(state: ActivityState, callId: string, name: string | unde
 function markTransport(state: ActivityState, callId: string): ActivityState {
   const prev = toolStartOf(state, callId)
   if (prev === undefined || prev.transport === true) return state
-  return {
-    ...state,
-    toolStarts: { ...state.toolStarts, [callId]: { ...prev, transport: true } },
-  }
+  return { ...state, toolStarts: { ...state.toolStarts, [callId]: { ...prev, transport: true } } }
 }
 
 function bookToolResult(state: ActivityState, callId: string, end: number): ActivityState {
@@ -184,10 +177,7 @@ function bookToolResult(state: ActivityState, callId: string, end: number): Acti
   const day = byKey[start.day]
   const timed = start.transport === true
     ? state
-    : withDayPatch(state, start.day, {
-      toolCalls: (day?.toolCalls ?? 0) + 1,
-      toolsMs: (day?.toolsMs ?? 0) + durOf(start.start, end),
-    })
+    : withDayPatch(state, start.day, { toolCalls: (day?.toolCalls ?? 0) + 1, toolsMs: (day?.toolsMs ?? 0) + durOf(start.start, end) })
   const kept = Object.fromEntries(Object.entries(starts).filter(([id]) => id !== callId))
   const next = { ...timed }
   if (Object.keys(kept).length > 0) next.toolStarts = kept
@@ -235,8 +225,8 @@ export function applyActivity(state: ActivityState, event: SessionEvent): Activi
     if (config === null || typeof config !== 'object') return state
     const model = typeof config.model === 'string' ? config.model : undefined
     const provider = typeof config.provider === 'string' ? config.provider : undefined
-    const nextModel = model !== undefined ? model : state.model
-    const nextProvider = provider !== undefined ? provider : state.provider
+    const nextModel = model ?? state.model
+    const nextProvider = provider ?? state.provider
     if (nextModel === state.model && nextProvider === state.provider) return state
     return {
       ...state,
@@ -321,7 +311,7 @@ export function applyActivity(state: ActivityState, event: SessionEvent): Activi
     return name === '' ? consumed : bookSkillLoad(consumed, name, event.time)
   }
   if (event.type !== 'assistant/message') return state
-  const initiated = state.stepStart !== undefined ? state.stepStart : event.time
+  const initiated = state.stepStart ?? event.time
   const key = dayKeyOf(initiated)
   if (key === null) return state
   const data = event.data as { usage?: unknown; turn?: unknown } | undefined

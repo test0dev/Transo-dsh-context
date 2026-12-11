@@ -1,5 +1,4 @@
-import { BoundedCache, lruTrim } from './boundedCache'
-import type { BoundedCacheOptions } from './boundedCache'
+import { BoundedCache, lruTrim, type BoundedCacheOptions } from './boundedCache'
 
 export type RetentionScope = 'global' | 'session' | 'address' | 'owner'
 
@@ -26,7 +25,7 @@ export const RETENTION = {
   fleetFull: { scope: 'session', maxEntries: 4, maxBytes: 4 * MIB, minEntries: 1, ttlMs: 5 * MINUTE },
   commandHighlight: { scope: 'global', maxEntries: 600, ttlMs: 10 * MINUTE },
   commandResults: { scope: 'session', maxEntries: 8 },
-  contentMissValues: { scope: 'session', maxEntries: 32 },
+  contentMissValues: { scope: 'session', maxEntries: 32, ttlMs: 5 * MINUTE },
   historyMissValues: { scope: 'session', maxEntries: 32 },
   modalStores: { scope: 'session', maxEntries: 32, ttlMs: 10 * MINUTE },
   modalPendingConsume: { scope: 'session', maxEntries: 32 },

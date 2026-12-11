@@ -2,6 +2,7 @@ import { estimateSystemTokens } from '../shared/estimate'
 import type { ActivityDay, ActivityTally, ContextActivity, ContextBreakdown, ContextHeaders, ContextPressure, ContextTimeline, CostConfidence, CostModelUsage, SystemPromptNode, TimingTotals, TokenUsage, ToolTimingTotals } from '../shared/types'
 
 import { asRecord } from '../shared/decode'
+import { systemSectionsOf } from '../shared/systemSections'
 
 export { asRecord }
 
@@ -38,12 +39,7 @@ export function collectionsOf(data: Record<string, unknown>): Pick<ContextTimeli
 function commandStatsOf(value: unknown): ContextTimeline['commandStats'] | undefined {
   const data = asRecord(value)
   if (data === null) return undefined
-  return {
-    runs: numOf(data.runs),
-    failed: numOf(data.failed),
-    ms: numOf(data.ms),
-    bg: numOf(data.bg),
-  }
+  return { runs: numOf(data.runs), failed: numOf(data.failed), ms: numOf(data.ms), bg: numOf(data.bg) }
 }
 
 function recordsOnly(value: unknown): boolean {
@@ -176,12 +172,8 @@ function costReadFastOk(value: unknown): boolean {
   if (data === null || Array.isArray(data)) return false
   if (data.usd !== null && (typeof data.usd !== 'number' || !Number.isFinite(data.usd))) return false
   if (typeof data.ready !== 'boolean') return false
-  if (data.faces !== undefined) {
-    if (!Array.isArray(data.faces) || data.faces.length === 0 || !data.faces.every(costFaceOk)) return false
-  }
-  if (data.misses !== undefined) {
-    if (!Array.isArray(data.misses) || data.misses.length === 0 || !data.misses.every(costMissOk)) return false
-  }
+  if (data.faces !== undefined && (!Array.isArray(data.faces) || data.faces.length === 0 || !data.faces.every(costFaceOk))) return false
+  if (data.misses !== undefined && (!Array.isArray(data.misses) || data.misses.length === 0 || !data.misses.every(costMissOk))) return false
   return true
 }
 
@@ -209,6 +201,7 @@ export function timelineOf(value: unknown): ContextTimeline | null {
     && recordsOnly(data.archive)
     && optionalStringsOk(data.skillNames)
     && systemsFastOk(data.systems)
+    && systemsFastOk(data.systemArchive)
     && timingFastOk(data.timing)
     && costFastOk(data.cost)
     && costReadFastOk(data.costRead)) {
@@ -270,6 +263,7 @@ export function timelineOf(value: unknown): ContextTimeline | null {
     ...(costRead !== undefined ? { costRead } : {}),
     ...(timing !== null ? { timing } : {}),
     ...(data.systems !== undefined ? { systems: systemsOf(data.systems) } : {}),
+    ...(data.systemArchive !== undefined ? { systemArchive: systemsOf(data.systemArchive) } : {}),
   }
   return safe
 }
@@ -282,9 +276,17 @@ export function systemsOf(value: unknown): SystemPromptNode[] {
     if (typeof seq !== 'number' || !Number.isFinite(seq)) continue
     if (typeof time !== 'number' || !Number.isFinite(time)) continue
     if (typeof tokens !== 'number' || !Number.isFinite(tokens)) continue
-    out.push({ seq, time, tokens })
+    const node: SystemPromptNode = { seq, time, tokens }
+    if (typeof entry.position === 'number' && Number.isFinite(entry.position)) node.position = entry.position
+    if (typeof entry.gone === 'number' && Number.isFinite(entry.gone)) node.gone = entry.gone
+    for (const key of ['reset', 'complete', 'rebuilt'] as const) {
+      if (entry[key] === true) node[key] = true
+    }
+    const sections = systemSectionsOf(entry.sections)
+    if (sections !== undefined) node.sections = sections
+    out.push(node)
   }
-  return out.sort((a, b) => a.seq - b.seq)
+  return out.sort((a, b) => (a.position ?? a.seq) - (b.position ?? b.seq) || a.seq - b.seq)
 }
 
 function systemsFastOk(value: unknown): boolean {
@@ -293,6 +295,7 @@ function systemsFastOk(value: unknown): boolean {
   return value.every((entry) => {
     if (entry === null || typeof entry !== 'object') return false
     const { seq, time, tokens } = entry as Record<string, unknown>
+    if (!Object.keys(entry as Record<string, unknown>).every(key => key === 'seq' || key === 'time' || key === 'tokens')) return false
     return typeof seq === 'number' && Number.isFinite(seq)
       && typeof time === 'number' && Number.isFinite(time)
       && typeof tokens === 'number' && Number.isFinite(tokens)

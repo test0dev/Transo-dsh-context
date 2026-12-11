@@ -32,7 +32,7 @@ function wire(total: number): PlatformBalances {
   return { account: null, api: { isAvailable: true, balances: [{ currency: 'CNY', total, granted: 0, toppedUp: total }] } }
 }
 
-function stubRoute(body: unknown | undefined, mode: 'ok' | 'reject' | 'status' = 'ok'): { calls: () => number } {
+function stubRoute(body: unknown, mode: 'ok' | 'reject' | 'status' = 'ok'): { calls: () => number } {
   const calls = stubFetch(() => {
     if (mode === 'reject') throw new Error('down')
     if (mode === 'status') return failureReply(404, {})
@@ -79,9 +79,7 @@ function collector(): { seen: PlatformBalances[]; onRefresh: (v: PlatformBalance
 }
 
 function seededStorage(): FakeStorage {
-  const fake = new FakeStorage({
-    [PLATFORM_BALANCES_STORAGE_KEY]: JSON.stringify({ at: Date.now(), balances: WIRE_BALANCES }),
-  })
+  const fake = new FakeStorage({ [PLATFORM_BALANCES_STORAGE_KEY]: JSON.stringify({ at: Date.now(), balances: WIRE_BALANCES }) })
   setPlatformBalanceStorage(fake)
   return fake
 }
@@ -115,15 +113,9 @@ describe('platformBalanceOf', () => {
     assert.equal(platformBalanceOf({ isAvailable: true }), null)
     assert.equal(platformBalanceOf({ balances: 'CNY' }), null)
     assert.equal(platformBalanceOf({ balances: [null, 'CNY', [], {}] }), null)
-    assert.equal(platformBalanceOf({
-      balances: [{ currency: '', total: 1, granted: 0, toppedUp: 0 }],
-    }), null)
-    assert.equal(platformBalanceOf({
-      balances: [{ currency: 'CNY', total: 'abc', granted: 0, toppedUp: 0 }],
-    }), null)
-    assert.equal(platformBalanceOf({
-      balances: [{ currency: 'CNY', total: -1, granted: 0, toppedUp: 0 }],
-    }), null)
+    assert.equal(platformBalanceOf({ balances: [{ currency: '', total: 1, granted: 0, toppedUp: 0 }] }), null)
+    assert.equal(platformBalanceOf({ balances: [{ currency: 'CNY', total: 'abc', granted: 0, toppedUp: 0 }] }), null)
+    assert.equal(platformBalanceOf({ balances: [{ currency: 'CNY', total: -1, granted: 0, toppedUp: 0 }] }), null)
   })
 
   test('entries failing the shape or throwing on property access drop whole; valid siblings survive', () => {
@@ -135,10 +127,7 @@ describe('platformBalanceOf', () => {
         { currency: 'EUR', total: 2, granted: 0, toppedUp: 2 },
       ],
     })
-    assert.deepEqual(balance, {
-      isAvailable: false,
-      balances: [{ currency: 'EUR', total: 2, granted: 0, toppedUp: 2 }],
-    })
+    assert.deepEqual(balance, { isAvailable: false, balances: [{ currency: 'EUR', total: 2, granted: 0, toppedUp: 2 }] })
     const hostile = new Proxy({}, { get() { throw new Error('hostile') } })
     assert.equal(platformBalanceOf({ balances: [hostile] }), null)
     const mixed = platformBalanceOf({ balances: [hostile, ACCOUNT_BALANCE.balances[0]] })
@@ -244,7 +233,7 @@ describe('readPlatformBalances', () => {
       assert.deepEqual(readPlatformBalances(onRefresh), WIRE_BALANCES, label)
       await drain()
       assert.equal(seen.length, 0, label)
-      assert.deepEqual(readPlatformBalances(() => {}), WIRE_BALANCES, label + ' — the report survives the miss')
+      assert.deepEqual(readPlatformBalances(() => {}), WIRE_BALANCES, `${label} — the report survives the miss`)
     }
   })
 
@@ -333,7 +322,6 @@ describe('readPlatformBalances', () => {
   })
 })
 
-
 describe('platform balance storage ttl', () => {
   test('a fresh envelope paints; a stale envelope is dropped and removed', async () => {
     stubRoute({ ok: true, value: wire(5) })
@@ -343,7 +331,7 @@ describe('platform balance storage ttl', () => {
     readPlatformBalances(onRefresh)
     await drain()
     const raw = fresh.store.get(PLATFORM_BALANCES_STORAGE_KEY)
-    assert.ok(raw !== undefined && JSON.parse(raw).at !== undefined, 'the write carries a timestamp')
+    assert.ok(raw !== undefined && (JSON.parse(raw) as { at?: unknown }).at !== undefined, 'the write carries a timestamp')
 
     const parsed = JSON.parse(raw) as { at: number; balances: unknown }
     const replay = new FakeStorage({ [PLATFORM_BALANCES_STORAGE_KEY]: JSON.stringify(parsed) })
@@ -509,9 +497,7 @@ describe('overviewValueOf', () => {
       { id: 'd', reason: 'host refused' },
     ])
     assert.equal(decoded.summary.coverage.unreadable, 2)
-    const blank = overviewValueOf(summaryValue({
-      summary: summaryRaw({ coverage: { ...BASE_COVERAGE, unreadableSessions: [] } }),
-    }))
+    const blank = overviewValueOf(summaryValue({ summary: summaryRaw({ coverage: { ...BASE_COVERAGE, unreadableSessions: [] } }) }))
     assert.ok(blank !== null && 'summary' in blank)
     assert.equal(blank.summary.coverage.unreadableSessions, undefined)
   })

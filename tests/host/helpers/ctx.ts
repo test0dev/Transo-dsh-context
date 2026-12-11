@@ -41,7 +41,7 @@ interface ConnectionLike {
 
 const noop = (): void => {}
 
-export function connectionOf(register: (route: FakeRoute) => unknown = () => noop()): { fetch: { register: (route: FakeRoute) => unknown } } {
+export function connectionOf(register: (route: FakeRoute) => unknown = () => { noop() }): { fetch: { register: (route: FakeRoute) => unknown } } {
   return { fetch: { register } }
 }
 
@@ -75,13 +75,7 @@ export function fakeCtx(services: object, options: FakeCtxOptions = {}): FakeCtx
     }
   }
 
-  const logger: LoggerFace = {
-    error: noop,
-    warn: noop,
-    info: noop,
-    debug: noop,
-    ...options.logger,
-  }
+  const logger: LoggerFace = { error: noop, warn: noop, info: noop, debug: noop, ...options.logger }
   const ctx = {
     get: (name: string) => {
       const getter = options.serviceGetters?.[name]
@@ -97,7 +91,7 @@ export function fakeCtx(services: object, options: FakeCtxOptions = {}): FakeCtx
       for (const listener of listeners.get(event) ?? []) listener(...args)
     },
     logger,
-    sessionProjections: options.sessionProjections ?? { stateOf: () => undefined },
+    sessionProjections: options.sessionProjections ?? { stateOf: () => {} },
     effect(fn: () => unknown, _label?: string) {
       const dispose = fn()
       if (typeof dispose === 'function') disposers.push(dispose as () => void)
@@ -185,18 +179,17 @@ export function connectionProbe(services: object = {}): ConnectionProbe {
   Object.defineProperty(fetch, 'register', {
     get: () => {
       lookups++
-      return undefined
     },
   })
   const fake = fakeCtx({
     sessionQuery: { listSessions: async () => [] },
-    sessions: { get: () => undefined },
-    sessionProjectionCache: { cachedSnapshot: () => undefined },
-    sessionProjections: { snapshot: () => undefined },
+    sessions: { get: () => {} },
+    sessionProjectionCache: { cachedSnapshot: () => {} },
+    sessionProjections: { snapshot: () => {} },
     ...services,
     connection: { fetch },
   }, { captureRoutes: false })
-  return { ctx: fake.ctx, registerLookups: () => lookups, routes: fake.routes, dispose: fake.dispose }
+  return { ctx: fake.ctx, registerLookups: () => lookups, routes: fake.routes, dispose: () => { fake.dispose() } }
 }
 
 export function assertNoRoute(probe: ConnectionProbe): void {

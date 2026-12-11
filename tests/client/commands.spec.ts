@@ -25,16 +25,7 @@ describe('commands', () => {
 const T0 = 1_700_000_000_000
 
 function cmd(seq: number, over: Partial<Command> = {}): Command {
-  return {
-    seq,
-    time: T0 + seq * 1000,
-    tool: 'bash',
-    cmd: 'git status',
-    start: T0 + seq * 1000,
-    status: 'completed',
-    err: false,
-    ...over,
-  }
+  return { seq, time: T0 + seq * 1000, tool: 'bash', cmd: 'git status', start: T0 + seq * 1000, status: 'completed', err: false, ...over }
 }
 
 describe('commandsOf — the gone join', () => {
@@ -367,8 +358,8 @@ describe('onPick', () => {
 describe('matchEnter', () => {
   test('the bare /context line arms the bare-token guard, opens the modal, and answers handled', async () => {
     const { source } = setup()
-    assert.ok(source.matchEnter, 'the /context source registers matchEnter')
-    const outcome = await source.matchEnter({ sessionId: 'cmd-enter' }, '/context', SIGNAL)
+    assert.equal(typeof source.matchEnter, 'function', 'the /context source registers matchEnter')
+    const outcome = await source.matchEnter!({ sessionId: 'cmd-enter' }, '/context', SIGNAL)
     assert.equal(outcome, 'handled')
     assert.equal(modalStoreOf('cmd-enter').getSnapshot(), true)
     assert.deepEqual(takePendingConsume('cmd-enter'), { kind: 'bare-token', token: '/context' })
@@ -376,9 +367,9 @@ describe('matchEnter', () => {
 
   test('a line other than the bare /context is not matched', async () => {
     const { source } = setup()
-    assert.ok(source.matchEnter)
-    assert.equal(await source.matchEnter({ sessionId: 'cmd-extra' }, '/context extra', SIGNAL), undefined)
-    assert.equal(await source.matchEnter({ sessionId: 'cmd-other' }, 'hello', SIGNAL), undefined)
+    assert.equal(typeof source.matchEnter, 'function')
+    assert.equal(await source.matchEnter!({ sessionId: 'cmd-extra' }, '/context extra', SIGNAL), undefined)
+    assert.equal(await source.matchEnter!({ sessionId: 'cmd-other' }, 'hello', SIGNAL), undefined)
     assert.equal(takePendingConsume('cmd-extra'), undefined)
   })
 })
@@ -411,14 +402,14 @@ describe('highlightRuns', () => {
 
   test('re-attempts a text the loading grammar could not tokenize, and refuses an over-long line', () => {
     let calls = 0
-    const highlight: CodeHighlighter = () => { calls += 1; return undefined }
+    const highlight: CodeHighlighter = () => { calls += 1 }
     assert.equal(highlightRuns(highlight, 'powershell', 'Get-ChildItem -Recurse'), undefined)
     assert.equal(highlightRuns(highlight, 'powershell', 'Get-ChildItem -Recurse'), undefined)
     assert.equal(calls, 2)
     const long = 'x'.repeat(1001)
     assert.equal(highlightRuns(highlight, 'bash', long), undefined)
     assert.equal(calls, 2)
-    assert.equal(highlightRuns(highlight, 'bash', 'ls\n' + long), undefined)
+    assert.equal(highlightRuns(highlight, 'bash', `ls\n${long}`), undefined)
     assert.equal(calls, 2)
   })
 
@@ -439,7 +430,7 @@ describe('highlightRuns', () => {
   test('drops the least recently used text past the cap', () => {
     let calls = 0
     const highlight: CodeHighlighter = () => { calls += 1; return RUNS }
-    const texts = Array.from({ length: 601 }, (_, i) => 'lru probe ' + i)
+    const texts = Array.from({ length: 601 }, (_, i) => `lru probe ${i}`)
     for (const text of texts) highlightRuns(highlight, 'bash', text)
     assert.equal(calls, 601)
     highlightRuns(highlight, 'bash', texts[0])

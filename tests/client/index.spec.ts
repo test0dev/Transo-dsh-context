@@ -98,7 +98,7 @@ describe('client entry: conversation.view slot', () => {
     assert.equal(contextTab.registration.order, 20)
     assert.equal(contextTab.registration.locale, 'dsh-context')
     assert.equal(contextTab.registration.label?.(), 'Context')
-    const contextEl = contextTab.component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
+    const contextEl = contextTab.component({ sessionId: 's1', useProjection: () => {} }) as ReactElement
     assert.equal(typeof contextEl.type, 'function')
     assert.equal((contextEl.type as { name: string }).name, 'ContextView')
 
@@ -107,7 +107,7 @@ describe('client entry: conversation.view slot', () => {
     assert.equal(fleetTab.registration.order, 30)
     assert.equal(fleetTab.registration.locale, 'dsh-context')
     assert.equal(fleetTab.registration.label?.(), 'Fleet')
-    const fleetEl = fleetTab.component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
+    const fleetEl = fleetTab.component({ sessionId: 's1', useProjection: () => {} }) as ReactElement
     assert.equal(typeof fleetEl.type, 'function')
     assert.equal((fleetEl.type as { name: string }).name, 'FleetView')
 
@@ -150,7 +150,7 @@ describe('client entry: Session panel section', () => {
     assert.equal(registration.order, 10, 'directly below the built-in Environment section')
     assert.equal(registration.locale, 'dsh-context')
     assert.equal(registration.label?.(), 'Context')
-    const el = component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
+    const el = component({ sessionId: 's1', useProjection: () => {} }) as ReactElement
     assert.equal(typeof el.type, 'function')
     const noSession = component({}) as ReactElement
     assert.equal(typeof noSession.type, 'function')
@@ -171,7 +171,7 @@ describe('client entry: Session panel section', () => {
       if (name === slot) throw new Error('no such slot')
       return original(name, callback)
     })
-    assert.doesNotThrow(() => applyTo(throwing))
+    assert.doesNotThrow(() => { applyTo(throwing) })
     assert.equal(throwing.slots.of('conversation.view').length, 2)
     assert.deepEqual(throwing.slots.of(slot), [])
     throwing.dispose()
@@ -179,7 +179,7 @@ describe('client entry: Session panel section', () => {
     const malformed = new TestClientCtx()
     vi.spyOn(malformed.slots, 'inject').mockImplementation((name, callback) =>
       (name === slot ? undefined : callback()))
-    assert.doesNotThrow(() => applyTo(malformed))
+    assert.doesNotThrow(() => { applyTo(malformed) })
     assert.equal(malformed.slots.of('conversation.view').length, 2)
     malformed.dispose()
   })
@@ -192,7 +192,7 @@ describe('client entry: Session panel section', () => {
       if (registration.name === slot) throw new Error('occupied')
       return original(registration, component)
     })
-    assert.doesNotThrow(() => applyTo(ctx))
+    assert.doesNotThrow(() => { applyTo(ctx) })
     assert.deepEqual(ctx.slots.of(slot), [])
     assert.equal(ctx.slots.of('conversation.view').length, 2)
     ctx.dispose()
@@ -397,7 +397,7 @@ describe('client entry: placement gating', () => {
 
   test('a registry that hands back no disposer unwinds the tab mount without a throw', () => {
     const ctx = new TestClientCtx()
-    ;(ctx.slots as unknown as { register: () => unknown }).register = () => undefined
+    ;(ctx.slots as unknown as { register: () => unknown }).register = () => {}
     applyTo(ctx)
     ctx.dispose()
     assert.deepEqual(ctx.slots.of('conversation.view'), [])

@@ -136,11 +136,7 @@ describe('fleetSummaryOf and fleetBatchOf — the wire decoders', () => {
 
   test('a batch decodes rows, missing and the fallback total', () => {
     const batch = fleetBatchOf({
-      rows: {
-        a: { messages: [], truncated: false },
-        '': { messages: [], truncated: false },
-        b: null,
-      },
+      rows: { a: { messages: [], truncated: false }, '': { messages: [], truncated: false }, b: null },
       missing: ['gone', 42],
     })
     assert.ok(batch !== null)
@@ -217,7 +213,7 @@ describe('FleetDetailCache', () => {
     vi.stubGlobal('fetch', () => {
       reads += 1
       return new Promise((resolve) => {
-        releases.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) } as Response) })
+        releases.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) }) })
       })
     })
     const cache = new FleetDetailCache()
@@ -226,17 +222,17 @@ describe('FleetDetailCache', () => {
     assert.equal(reads, 1)
     const full = cache.fetch('s1', 5, true)
     assert.equal(reads, 2)
-    releases[0]!()
-    releases[1]!()
+    releases[0]()
+    releases[1]()
     assert.equal(await first, null)
     assert.equal(await second, null)
     assert.equal(await full, null)
     const replay = cache.fetch('s1', 5)
     assert.equal(reads, 3, 'a settled read is not replayed from a payload ledger')
-    releases[2]!()
+    releases[2]()
     assert.equal(await replay, null)
     const history = cache.fetchHistory('s1', 5)
-    releases[3]!()
+    releases[3]()
     assert.equal(await history, null)
     cache.clear()
   })
@@ -247,7 +243,7 @@ describe('FleetDetailCache', () => {
     vi.stubGlobal('fetch', () => {
       reads += 1
       return new Promise((resolve) => {
-        release.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: { rows: {}, missing: [], total: 0 } }) } as Response) })
+        release.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: { rows: {}, missing: [], total: 0 } }) }) })
       })
     })
     const cache = new FleetDetailCache()
@@ -375,11 +371,7 @@ describe('fleetDetail decoders — hostile edges', () => {
         negativeDelegations: { readAt: 1, messagesTotal: 1, delegationsCount: -1 },
       },
     })?.counts, {})
-    assert.deepEqual(fleetBatchOf({ rows: { a: null, b: 42 }, missing: [null, 7] }), {
-      rows: new Map(),
-      missing: [],
-      total: 0,
-    })
+    assert.deepEqual(fleetBatchOf({ rows: { a: null, b: 42 }, missing: [null, 7] }), { rows: new Map(), missing: [], total: 0 })
   })
 
   test('a delegation without a label stays label-free', () => {
@@ -392,7 +384,7 @@ describe('FleetDetailCache — clearing in-flight reads', () => {
   test('a cleared scope lets the in-flight finally skip the map touch', async () => {
     let release: () => void = () => {}
     vi.stubGlobal('fetch', () => new Promise((resolve) => {
-      release = () => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) } as Response) }
+      release = () => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) }) }
     }))
     const cache = new FleetDetailCache()
     const pending = cache.fetch('s1', 1)
@@ -481,18 +473,10 @@ describe('commsAgentsOf — team branch', () => {
     assert.deepEqual(agents.get('w1'), {
       id: 'w1', name: 'worker-bee', role: 'teammate', self: false, hue: familyHue(1), initials: 'WB', description: 'schema duty',
     })
-    assert.deepEqual(agents.get('w2'), {
-      id: 'w2', name: 'side-quest', role: 'teammate', self: false, hue: familyHue(2), initials: 'SQ',
-    })
-    assert.deepEqual(agents.get('w3'), {
-      id: 'w3', name: 'tests-a', role: 'teammate', self: false, hue: familyHue(2), initials: 'TA',
-    })
-    assert.deepEqual(agents.get('w4'), {
-      id: 'w4', name: 'cold-scout', role: 'subagent', self: false, hue: familyHue(4), initials: 'CS',
-    })
-    assert.deepEqual(agents.get('w6'), {
-      id: 'w6', name: 'w6', role: 'teammate', self: false, hue: familyHue(5), initials: 'W6',
-    })
+    assert.deepEqual(agents.get('w2'), { id: 'w2', name: 'side-quest', role: 'teammate', self: false, hue: familyHue(2), initials: 'SQ' })
+    assert.deepEqual(agents.get('w3'), { id: 'w3', name: 'tests-a', role: 'teammate', self: false, hue: familyHue(2), initials: 'TA' })
+    assert.deepEqual(agents.get('w4'), { id: 'w4', name: 'cold-scout', role: 'subagent', self: false, hue: familyHue(4), initials: 'CS' })
+    assert.deepEqual(agents.get('w6'), { id: 'w6', name: 'w6', role: 'teammate', self: false, hue: familyHue(5), initials: 'W6' })
     assert.deepEqual(agents.get('w9'), {
       id: 'w9', name: 'ghost-nine', role: 'teammate', self: false, hue: familyHue(3), initials: 'GN', description: 'ghost duty',
     })
@@ -530,15 +514,9 @@ describe('commsAgentsOf — no team', () => {
     assert.deepEqual(agents.get('w2'), {
       id: 'w2', name: 'scout', role: 'teammate', self: false, hue: familyHue(2), initials: 'SC', description: 'side-quest',
     })
-    assert.deepEqual(agents.get('w3'), {
-      id: 'w3', name: 'side-quest', role: 'teammate', self: false, hue: familyHue(3), initials: 'SQ',
-    })
-    assert.deepEqual(agents.get('w4'), {
-      id: 'w4', name: 'cold-scout', role: 'subagent', self: false, hue: familyHue(4), initials: 'CS',
-    })
-    assert.deepEqual(agents.get('solo'), {
-      id: 'solo', name: 'Solo session', role: 'agent', self: true, hue: LEAD_HUE, initials: 'SS',
-    })
+    assert.deepEqual(agents.get('w3'), { id: 'w3', name: 'side-quest', role: 'teammate', self: false, hue: familyHue(3), initials: 'SQ' })
+    assert.deepEqual(agents.get('w4'), { id: 'w4', name: 'cold-scout', role: 'subagent', self: false, hue: familyHue(4), initials: 'CS' })
+    assert.deepEqual(agents.get('solo'), { id: 'solo', name: 'Solo session', role: 'agent', self: true, hue: LEAD_HUE, initials: 'SS' })
   })
 })
 
@@ -547,8 +525,8 @@ describe('fallback identity', () => {
   const attested = new Map([['session-attested', 'legacy-worker']])
 
   test('a mailbox name, an attested id, a session title, an unknown party, and a short id each resolve', () => {
-    assert.deepEqual(fallbackAgentOf(NAME_PARTY_PREFIX + 'Bee', titles, attested, kit.t), {
-      id: NAME_PARTY_PREFIX + 'Bee', name: 'Bee', role: 'other', self: false, hue: NEUTRAL_HUE,
+    assert.deepEqual(fallbackAgentOf(`${NAME_PARTY_PREFIX}Bee`, titles, attested, kit.t), {
+      id: `${NAME_PARTY_PREFIX}Bee`, name: 'Bee', role: 'other', self: false, hue: NEUTRAL_HUE,
     })
     assert.deepEqual(fallbackAgentOf('session-attested', titles, attested, kit.t), {
       id: 'session-attested', name: 'legacy-worker', role: 'other', self: false, hue: NEUTRAL_HUE,
@@ -651,14 +629,11 @@ describe('teamOf — the sanitizing parse', () => {
     const named = teamOf({ enabled: true, tasks: [] }, [
       { id: 'root-9', createdAt: 1, mode: 'continuable', name: 'agent-0' },
     ], 'root-9')
-    assert.deepEqual(named?.members, [{ id: 'root-9', name: 'lead', role: 'lead', phase: 'active' }],
-      'a catalog row equal to the carrier never shadows the Lead')
+    assert.deepEqual(named?.members, [{ id: 'root-9', name: 'lead', role: 'lead', phase: 'active' }], 'a catalog row equal to the carrier never shadows the Lead')
     assert.deepEqual(teamOf({ enabled: true, tasks: [] }, 'nope', 'root-9')?.members,
       [{ id: 'root-9', name: 'lead', role: 'lead', phase: 'active' }])
-    assert.equal(teamOf({ members: [{ id: 'r', name: 'lead', role: 'lead', phase: 'active' }] }, catalog, 'root-9')?.members.length, 1,
-      'a members array keeps the recorded roster and ignores the catalog')
-    assert.equal(teamOf({ enabled: false, tasks: [] }, catalog, 'root-9'), null,
-      'Team mode stays off for a members-less view marked disabled')
+    assert.equal(teamOf({ members: [{ id: 'r', name: 'lead', role: 'lead', phase: 'active' }] }, catalog, 'root-9')?.members.length, 1, 'a members array keeps the recorded roster and ignores the catalog')
+    assert.equal(teamOf({ enabled: false, tasks: [] }, catalog, 'root-9'), null, 'Team mode stays off for a members-less view marked disabled')
   })
 
   test('malformed members and tasks drop alone', () => {
@@ -824,7 +799,7 @@ describe('makeAttachmentLocator', () => {
   })
 
   test('the cache is bounded: the oldest path is dropped first', async () => {
-    const calls = stubFetch(call => jsonReply({ ok: true, value: { path: `${ALIAS}#${String((call.body as { attachmentId: string }).attachmentId)}` } }))
+    const calls = stubFetch(call => jsonReply({ ok: true, value: { path: `${ALIAS}#${(call.body as { attachmentId: string }).attachmentId}` } }))
     const locate = makeAttachmentLocator('s1')!
     for (let i = 0; i < 33; i++) {
       await locate({ kind: 'file', attachmentId: `sha256:f${String(i)}`, name: 'x.md' })

@@ -392,12 +392,12 @@ describe('useFetchOnMiss retry and bounds', () => {
   })
 
   test('the value map stays bounded under heavy churn', async () => {
-    const fetcher = async (key: number): Promise<string | null> => 'body ' + String(key)
+    const fetcher = async (key: number): Promise<string | null> => `body ${String(key)}`
     const m = await mount(h(Probe, { missKey: 0, fetcher, scope: 's' }))
     try {
       for (let key = 0; key < 40; key++) {
         await m.update(h(Probe, { missKey: key, fetcher, scope: 's' }))
-        await until(() => current?.values.has(key) === true, 'key ' + String(key) + ' never landed')
+        await until(() => current?.values.has(key) === true, `key ${String(key)} never landed`)
       }
       assert.equal(current?.values.size, 32, 'the miss cache is bounded')
       assert.equal(current?.values.has(39), true)
@@ -469,14 +469,7 @@ function agentOf(id: string): CommsAgent {
 
 function mountEvent(row: CommsRow, options: { full?: FleetMessage | null; fullPending?: boolean } = {}) {
   const full = options.full ?? null
-  return mount(h(CommsEvent, {
-    row,
-    agentOf,
-    open: true,
-    onToggle: vi.fn(),
-    full,
-    t: kit.t,
-  }, h(CommsEventDetail, {
+  return mount(h(CommsEvent, { row, agentOf, open: true, onToggle: vi.fn(), full, t: kit.t }, h(CommsEventDetail, {
     row,
     agentOf,
     full,
@@ -571,9 +564,7 @@ describe('CommsEvent and detail', () => {
   })
 
   test('long labels stack into stem and digits inside the badge', async () => {
-    const row: CommsRow = {
-      key: 'root:30:10000:relay', to: 'root', seq: 30, time: 10000, kind: 'relay', from: 'w2', text: 'note',
-    }
+    const row: CommsRow = { key: 'root:30:10000:relay', to: 'root', seq: 30, time: 10000, kind: 'relay', from: 'w2', text: 'note' }
     const mounted = await mountEvent(row)
     const avatar = query(mounted.container, '.lc-comms-avatar')
     assert.ok(avatar.className.includes('lc-comms-avatar-stack'))
@@ -611,18 +602,18 @@ describe('CommsEvent and detail', () => {
     const detail = query(mounted.container, '.lc-comms-detail')
     const tools = query(detail, '.lc-comms-detail-tools')
     assert.deepEqual(
-      queryAll<HTMLElement>(tools, '.lc-gran-btn').map(button => text(button)),
+      queryAll(tools, '.lc-gran-btn').map(button => text(button)),
       [kit.t('rich.raw'), kit.t('rich.md')],
     )
     assert.ok(query(tools, '.lc-rich-copy'))
     assert.ok(query(detail, '.lc-comms-detail-body .lc-ts-desc-md'))
-    await click(queryAll<HTMLElement>(tools, '.lc-gran-btn')[0])
+    await click(queryAll(tools, '.lc-gran-btn')[0])
     assert.deepEqual(
       queryAll(detail, '.lc-comms-detail-body .lc-ts-line').map(line => text(line)),
       ['# Report', '', 'some **bold** body'],
     )
     assert.equal(queryAll(detail, '.lc-comms-detail-body .lc-ts-desc-md').length, 0)
-    await click(queryAll<HTMLElement>(tools, '.lc-gran-btn')[1])
+    await click(queryAll(tools, '.lc-gran-btn')[1])
     assert.ok(query(detail, '.lc-comms-detail-body .lc-ts-desc-md'))
     await click(query(tools, '.lc-find-btn'))
     assert.ok(query(detail, '.lc-comms-detail-body .lc-find'))
@@ -632,15 +623,13 @@ describe('CommsEvent and detail', () => {
   })
 
   test('json-shaped message text still opens as markdown', async () => {
-    const row: CommsRow = {
-      key: 'root:41:11100:relay', to: 'root', seq: 41, time: 11100, kind: 'relay', from: 'w1', text: '{"ok":true}',
-    }
+    const row: CommsRow = { key: 'root:41:11100:relay', to: 'root', seq: 41, time: 11100, kind: 'relay', from: 'w1', text: '{"ok":true}' }
     const mounted = await mountEvent(row)
     const body = query(mounted.container, '.lc-comms-detail-body')
     assert.ok(query(body, '.lc-ts-desc-md'))
     assert.equal(queryAll(body, '.lc-ts-desc-json').length, 0)
     assert.deepEqual(
-      queryAll<HTMLElement>(body, '.lc-gran-btn').map(button => text(button)),
+      queryAll(body, '.lc-gran-btn').map(button => text(button)),
       [kit.t('rich.raw'), kit.t('rich.md')],
     )
     await mounted.unmount()
@@ -675,7 +664,7 @@ describe('CommsEvent and detail', () => {
       children: h('div', { className: 'lc-comms-detail' }, 'detail body'),
       t: kit.t,
     }))
-    const roles = queryAll<HTMLElement>(namedMounted.container, '.lc-comms-role').map(role => text(role))
+    const roles = queryAll(namedMounted.container, '.lc-comms-role').map(role => text(role))
     assert.deepEqual(roles, [kit.t('fleet.role.teammate')])
     assert.ok(text(query(namedMounted.container, '.lc-comms-event')).includes('detail body'))
     assert.equal(text(query(namedMounted.container, '.lc-comms-preview')).trim(), '')

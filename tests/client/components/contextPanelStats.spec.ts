@@ -133,10 +133,7 @@ describe('Session panel stat previews', () => {
   })
 
   test('aligns all four previews with the top of the chart plot', async () => {
-    const data = head({
-      requests: [request(), { ...request(), seq: 2, step: 2 }],
-      last: { seq: 2, total: 1200 },
-    })
+    const data = head({ requests: [request(), { ...request(), seq: 2, step: 2 }], last: { seq: 2, total: 1200 } })
     const m = await mountPanel(data, undefined, true)
     const panel = query(m.container, 'aside')
     Object.defineProperty(panel, 'getBoundingClientRect', { configurable: true, value: () => domRect(800, 0, 360, 700) })
@@ -228,9 +225,7 @@ describe('Session panel stat previews', () => {
   test('leaves Escape to a foreground modal instead of dismissing the preview behind it', async () => {
     const ctx = new TestClientCtx({ services: { sessions: new FakeSessions({ s1: { running: true, updatedAt: 100 } }) } })
     const Section = makeContextSection(asClientCtx(ctx), makeKit('en'))
-    const m = await mount(h(Fragment, null,
-      h('aside', { 'data-session-panel': 'docked' }, h(Section, { sessionId: 's1', useProjection: projectionsOf(head({ toolTally: { read: 12 } })) })),
-      h(ForegroundModal),
+    const m = await mount(h(Fragment, null, h('aside', { 'data-session-panel': 'docked' }, h(Section, { sessionId: 's1', useProjection: projectionsOf(head({ toolTally: { read: 12 } })) })), h(ForegroundModal),
     ))
     await flush()
     const stat = statsOf(m.container)[0]

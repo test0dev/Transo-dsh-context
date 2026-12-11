@@ -23,7 +23,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
     configurable: true,
     get(this: LayoutEl): number {
-      if (this.classList && this.classList.contains('lc-chart-scroll')) {
+      if (this.classList?.contains('lc-chart-scroll')) {
         const total = Number(this.querySelector('.lc-chart')?.getAttribute('data-lc-bars') ?? '')
         const columns = Number.isFinite(total) && total > 0 ? total : this.querySelectorAll('.lc-bar').length
         return Math.max(this.clientWidth, columns * BAR_CELL)
@@ -40,15 +40,14 @@ beforeAll(() => {
     get(this: LayoutEl): number { return this.__scrollL ?? 0 },
     set(this: LayoutEl, v: number) {
       this.__scrollL = Math.max(0, Math.min(v, Math.max(0, this.scrollWidth - this.clientWidth)))
-      const el = this
-      queueMicrotask(() => { if (el.isConnected) el.dispatchEvent(new Event('scroll')) })
+      queueMicrotask(() => { if (this.isConnected) this.dispatchEvent(new Event('scroll')) })
     },
   })
 })
 
 afterAll(() => {
   for (const [name, desc] of saved) {
-    if (desc === undefined) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
+    if (desc === undefined) Reflect.deleteProperty(HTMLElement.prototype, name)
     else Object.defineProperty(HTMLElement.prototype, name, desc)
   }
 })

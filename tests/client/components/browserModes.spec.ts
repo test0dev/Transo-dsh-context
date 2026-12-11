@@ -5,8 +5,7 @@ import type { Assembled } from '../../../src/shared/assemble'
 import type { ContextDelta } from '../../../src/shared/delta'
 import { incrementHas, incrementOf } from '../../../src/shared/increment'
 import type { ContextHeaders, HeaderTool, SystemPromptNode } from '../../../src/shared/types'
-import { assembled, click, flush, hover, mount, query, queryAll, statRows, surfaceNode, text, unhover } from '../helpers/kit'
-import type { Mounted } from '../helpers/kit'
+import { assembled, click, flush, hover, mount, query, queryAll, statRows, surfaceNode, text, unhover, until, type Mounted } from '../helpers/kit'
 import { Browser, ROW, catRow, elemRows, kit, node, pickStep, props, req, tl, withEpochContent } from './browserHarness'
 
 const asm = (over: Partial<Assembled> = {}): Assembled => assembled(over, false)
@@ -22,10 +21,7 @@ describe('incrementOf', () => {
       system: system(4, 100),
       header: header(5, [tool('bash', 50), tool('write', 25)]),
     })
-    const base = asm({
-      nodes: [node(1, 'user', 5)],
-      header: header(5, [tool('bash', 50)]),
-    })
+    const base = asm({ nodes: [node(1, 'user', 5)], header: header(5, [tool('bash', 50)]) })
     const inc = incrementOf(view, base)
     assert.deepEqual(inc.nodes.map(n => n.seq), [2, 3])
     assert.deepEqual(inc.byCat.tool?.map(n => n.seq), [2])
@@ -54,16 +50,8 @@ describe('incrementOf', () => {
   })
 
   test('shared items contribute only their token delta; removed items land in the down side', () => {
-    const view = asm({
-      nodes: [node(1, 'user', 9)],
-      system: system(2, 100),
-      header: header(3, [tool('bash', 9)]),
-    })
-    const base = asm({
-      nodes: [node(1, 'user', 5)],
-      system: system(2, 80),
-      header: header(3, [tool('bash', 5), tool('write', 7)]),
-    })
+    const view = asm({ nodes: [node(1, 'user', 9)], system: system(2, 100), header: header(3, [tool('bash', 9)]) })
+    const base = asm({ nodes: [node(1, 'user', 5)], system: system(2, 80), header: header(3, [tool('bash', 5), tool('write', 7)]) })
     const inc = incrementOf(view, base)
     assert.equal(inc.counts.user, 0)
     assert.equal(inc.tokens.user, 0)
@@ -76,11 +64,7 @@ describe('incrementOf', () => {
   })
 
   test('an unchanged base adds nothing; a missing base adds the whole view', () => {
-    const view = asm({
-      nodes: [node(1, 'user', 5)],
-      system: system(2, 10),
-      header: header(3, [tool('bash', 5)]),
-    })
+    const view = asm({ nodes: [node(1, 'user', 5)], system: system(2, 10), header: header(3, [tool('bash', 5)]) })
     const same = incrementOf(view, view)
     assert.equal(same.items, 0)
     assert.equal(same.total, 0)
@@ -138,11 +122,7 @@ describe('incrementOf', () => {
   })
 
   test('incrementHas resolves every item key the browser and timeline share', () => {
-    const inc = incrementOf(asm({
-      nodes: [node(7, 'user', 5)],
-      system: system(8, 10),
-      header: header(9, [tool('bash', 5)]),
-    }), null)
+    const inc = incrementOf(asm({ nodes: [node(7, 'user', 5)], system: system(8, 10), header: header(9, [tool('bash', 5)]) }), null)
     assert.equal(incrementHas(inc, 'n7'), true)
     assert.equal(incrementHas(inc, 'n8'), false)
     assert.equal(incrementHas(inc, 'sys'), true)
@@ -157,10 +137,7 @@ describe('incrementOf', () => {
 
   test('multiple system versions diff by seq and price every added node', () => {
     const base = asm({ systems: [system(1, 10), system(2, 20)], system: system(2, 30) })
-    const view = asm({
-      systems: [system(1, 10), system(2, 20), system(3, 30), system(4, 0)],
-      system: system(3, 60),
-    })
+    const view = asm({ systems: [system(1, 10), system(2, 20), system(3, 30), system(4, 0)], system: system(3, 60) })
     const inc = incrementOf(view, base)
     assert.deepEqual(inc.systems.map(n => n.seq), [3])
     assert.equal(inc.counts.system, 1)
@@ -212,10 +189,7 @@ const richHeaders: ContextHeaders = {
   ],
 }
 
-const richData = tl({
-  ...data,
-  systems: [{ seq: 12, time: 2, tokens: 100 }],
-})
+const richData = tl({ ...data, systems: [{ seq: 12, time: 2, tokens: 100 }] })
 
 function modeButton(m: Mounted, key: 'total' | 'delta'): HTMLElement {
   const label = key === 'total' ? kit.t('gran.total') : kit.t('gran.delta')
@@ -368,9 +342,7 @@ describe('ContextBrowser incremental mode', () => {
   })
 
   test('added system and tool categories open their lone item', async () => {
-    const served = withEpochContent(richHeaders, {
-      12: { system: 'SYS', tools: [{ name: 'bash' }, { name: 'write' }, { name: 'read' }] },
-    })
+    const served = withEpochContent(richHeaders, { 12: { system: 'SYS', tools: [{ name: 'bash' }, { name: 'write' }, { name: 'read' }] } })
     const m = await mount(h(Browser, props({ data: richData, ...served, delta: true, onDeltaChange: () => {} })))
     await pickStep(m, '20')
     assert.ok(text(cat(m, 'system')).includes('1 Items'))
@@ -380,8 +352,8 @@ describe('ContextBrowser incremental mode', () => {
 
     await click(catRow(m, 'system'))
     await flush()
-    assert.equal(queryAll(m.container, '.lc-br-elem-on').length, 1)
-    assert.ok(text(query(m.container, '.lc-br-elem-on')).includes('System Prompt'))
+    assert.equal(queryAll(m.container, '.lc-sys-document').length, 1)
+    assert.ok(text(query(m.container, '.lc-sys-document')).includes('SYS'))
     await click(catRow(m, 'tools'))
     await flush()
     assert.equal(queryAll(m.container, '.lc-br-elem-on').length, 1)
@@ -589,10 +561,7 @@ describe('ContextBrowser host delta', () => {
   })
 
   test('the host delta system list drives the system row and price', async () => {
-    const data = tl({
-      requests: [req({ seq: 5, turn: 0, step: 0 }), req({ seq: 10, turn: 1, step: 0 })],
-      nodes: [],
-    })
+    const data = tl({ requests: [req({ seq: 5, turn: 0, step: 0 }), req({ seq: 10, turn: 1, step: 0 })], nodes: [] })
     const systemNode = { seq: 5, time: 5, tokens: 20 }
     const older = { seq: 2, time: 2, tokens: 10 }
     const base = deltaOf()
@@ -601,6 +570,7 @@ describe('ContextBrowser host delta', () => {
       viewSystems: [older, systemNode],
       viewSystem: { seq: 5, time: 5, tokens: 30 },
       systems: [systemNode],
+      removedSystems: [older],
       system: systemNode,
       counts: { ...base.counts, system: 1 },
       tokens: { ...base.tokens, system: 20 },
@@ -617,14 +587,57 @@ describe('ContextBrowser host delta', () => {
     await pickStep(m, '10')
     await flush()
     const row = text(catRow(m, 'system'))
-    assert.ok(row.includes('1 Items'))
+    assert.ok(row.includes('2 Items'))
     assert.ok(row.includes('≈20'))
     await click(catRow(m, 'system'))
     await flush()
-    const openedRow = text(query(m.container, '[data-lc-key="sys"]'))
+    const openedRow = text(query(m.container, '.lc-sys-document'))
     assert.ok(openedRow.includes('DELTA'))
-    assert.ok(openedRow.includes('v2'))
+    assert.ok(openedRow.includes('Changes in this step'))
     await m.unmount()
+  })
+
+  test('a removal-only system delta opens the retired text', async () => {
+    const data = tl({ requests: [req({ seq: 5, turn: 0, step: 0 }), req({ seq: 10, turn: 1, step: 0 })], nodes: [] })
+    const current = { seq: 5, time: 5, tokens: 20 }
+    const older = { seq: 2, time: 2, tokens: 10 }
+    const base = deltaOf()
+    const host: ContextDelta = {
+      ...base,
+      viewSystems: [current],
+      viewSystem: current,
+      systems: [],
+      removedSystems: [older],
+      system: null,
+      counts: { ...base.counts, system: 0 },
+      tokens: { ...base.tokens, system: 0 },
+      items: 0,
+      total: 0,
+    }
+    const m = await mount(h(Browser, props({
+      data,
+      delta: true,
+      onDeltaChange: () => {},
+      fetchDelta: () => Promise.resolve(host),
+      fetchHeader: () => Promise.resolve({ system: 'DELTA', tools: [] }),
+    })))
+    await pickStep(m, '10')
+    await click(catRow(m, 'system'))
+    await until(() => queryAll(m.container, '.lc-sys-document').length > 0, 'retired-only document opens')
+    assert.ok(text(query(m.container, '.lc-sys-document')).includes('DELTA'))
+    await m.unmount()
+    const missing = await mount(h(Browser, props({
+      data,
+      delta: true,
+      onDeltaChange: () => {},
+      fetchDelta: () => Promise.resolve(host),
+      fetchHeader: () => Promise.resolve(null),
+    })))
+    await pickStep(missing, '10')
+    await click(catRow(missing, 'system'))
+    await flush()
+    assert.ok(text(missing.container).includes(kit.t('browser.notInLog')))
+    await missing.unmount()
   })
 
   test('the delta-pending marker holds a fixed slot instead of shifting the rows', async () => {
@@ -644,7 +657,7 @@ describe('ContextBrowser host delta', () => {
     assert.equal(slot.getAttribute('role'), 'status', 'the marker is a status region')
     assert.equal(slot.getAttribute('aria-label'), kit.t('browser.deltaPending'), 'the marker carries the complete pending copy for assistive tech')
     assert.equal(slot.getAttribute('title'), kit.t('browser.deltaPending'), 'the marker carries the complete pending copy on hover')
-    assert.ok(slot.parentElement !== null && slot.parentElement.classList.contains('lc-br-meta'), 'the marker holds a slot in the meta row')
+    assert.ok(slot.parentElement?.classList.contains('lc-br-meta'), 'the marker holds a slot in the meta row')
     assert.equal(list.getAttribute('aria-busy'), 'true', 'the scrolled list reports the pending read to assistive tech')
     assert.equal(queryAll(m.container, '.lc-br-note').length, 0, 'the pending copy no longer mounts a block that shifts the rows')
     release(deltaOf())
@@ -679,10 +692,7 @@ describe('ContextBrowser host delta', () => {
       nodes: [surfaceNode({ seq: 30, tokens: 10, cat: 'assistant', text: 'new' })],
       archive: [{ ...node(1, 'assistant', 10), gone: 20 }],
     })
-    const m = await mount(h(Browser, props({
-      data,
-      fetchDelta: () => Promise.resolve(null),
-    })))
+    const m = await mount(h(Browser, props({ data, fetchDelta: () => Promise.resolve(null) })))
     await pickStep(m, '20')
     await flush()
     const row = text(catRow(m, 'assistant'))
@@ -717,10 +727,7 @@ describe('ContextBrowser host delta', () => {
       nodes: [surfaceNode({ seq: 30, tokens: 10, cat: 'assistant', text: 'new' })],
       archive: [{ ...node(1, 'assistant', 10), gone: 20 }],
     })
-    const m = await mount(h(Browser, props({
-      data,
-      fetchDelta: () => Promise.reject(new Error('route down')),
-    })))
+    const m = await mount(h(Browser, props({ data, fetchDelta: () => Promise.reject(new Error('route down')) })))
     await pickStep(m, '20')
     await flush()
     const row = text(catRow(m, 'assistant'))

@@ -4,8 +4,7 @@ import type { DetailState } from '../timelineSource'
 import type { ViewKit } from '../viewkit'
 import { nameColorOf } from '../nameColor'
 import { SLOW_MS } from '../commands'
-import { sortToolCallRows, TOOL_CALL_SORTS, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf } from '../toolCalls'
-import type { ToolCallRow, ToolCallSort } from '../toolCalls'
+import { sortToolCallRows, TOOL_CALL_SORTS, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow, type ToolCallSort } from '../toolCalls'
 import { IconGauge } from '../primitives'
 import { ClearableInput } from './clearableInput'
 import { makeDetailNote } from './detailNote'
@@ -33,7 +32,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
   const { t, fmt, fmtTime, fmtDuration } = kit
   const DetailNote = makeDetailNote(kit)
 
-  return memo(function ToolCallPanel(props: ToolCallPanelProps): ReactElement {
+  return memo((props: ToolCallPanelProps): ReactElement => {
     kit.useLocaleTick()
     const [sort, setSort] = useState<ToolCallSort>('latest')
     const [query, setQuery] = useState('')
@@ -82,7 +81,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
         ? t('browser.stepAt', { t: row.turn, s: row.step })
         : '—'
       return (
-        <div key={row.seq} className={'lc-tc-row' + (index % 2 === 0 ? ' lc-tc-row-alt' : '')} ref={scope.measure(String(row.seq))}>
+        <div key={row.seq} className={`lc-tc-row${index % 2 === 0 ? ' lc-tc-row-alt' : ''}`} ref={scope.measure(String(row.seq))}>
           <button
             type="button"
             className="lc-tc-rowbtn"
@@ -96,7 +95,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
               <span className="lc-tc-tooltext">{row.tool}</span>
             </span>
             <span className="lc-tc-start">{row.start !== undefined ? fmtTime(row.start) : '—'}</span>
-            <span className={'lc-tc-dur' + (row.ms !== undefined && row.ms >= SLOW_MS ? ' lc-tc-dur-slow' : '')}>
+            <span className={`lc-tc-dur${row.ms !== undefined && row.ms >= SLOW_MS ? ' lc-tc-dur-slow' : ''}`}>
               {row.ms !== undefined ? fmtDuration(row.ms) : '—'}
             </span>
           </button>
@@ -116,14 +115,14 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
               <button
                 key={stat.name}
                 type="button"
-                className={'lc-tc-tool' + (toolPick === stat.name ? ' lc-tc-tool-on' : '')}
+                className={`lc-tc-tool${toolPick === stat.name ? ' lc-tc-tool-on' : ''}`}
                 aria-pressed={toolPick === stat.name}
                 title={t('tc.toolTip', { name: stat.name, n: fmt(stat.calls), dur })}
                 onClick={() => { pickTool(stat.name) }}
               >
                 <i className="lc-tc-dot" style={{ background: color }} />
                 <span className="lc-tc-name">{stat.name}</span>
-                <span className="lc-tc-n">{'×' + fmt(stat.calls)}</span>
+                <span className="lc-tc-n">{`×${fmt(stat.calls)}`}</span>
                 <span className="lc-tc-ms">{dur}</span>
                 <i
                   className="lc-tc-bar"
@@ -173,19 +172,19 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
           </span>
           <span className="lc-card-sub" title={totals.unknown > 0 ? t('tc.unknownTip') : undefined}>
             {t('tc.calls', { n: fmt(totals.calls) })}
-            {totals.calls > 0 ? ' · ' + t('tc.total', { dur: totalLabel }) : null}
-            {totals.failed > 0 ? <em className="lc-tc-fail">{' · ' + t('tc.failed', { n: fmt(totals.failed) })}</em> : null}
+            {totals.calls > 0 ? ` · ${t('tc.total', { dur: totalLabel })}` : null}
+            {totals.failed > 0 ? <em className="lc-tc-fail">{` · ${t('tc.failed', { n: fmt(totals.failed) })}`}</em> : null}
           </span>
           <span className="lc-gran" role="group" title={t('tc.sortTip')}>
             {TOOL_CALL_SORTS.map(k => (
               <button
                 key={k}
                 type="button"
-                className={'lc-gran-btn' + (sort === k ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${sort === k ? ' lc-gran-on' : ''}`}
                 aria-pressed={sort === k}
                 onClick={() => { setSort(k) }}
               >
-                {t('tc.sort.' + k)}
+                {t(`tc.sort.${k}`)}
               </button>
             ))}
           </span>

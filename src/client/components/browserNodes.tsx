@@ -4,8 +4,7 @@ import type { Assembled } from '../../shared/assemble'
 import type { ConversationNodeLike } from '../services'
 import type { AttachmentKit } from './attachments'
 import type { RichKit } from './richText'
-import { TextSection, BlocksBody, toolErrOf, ToolCallCard } from './browserToolCard'
-import type { DetailLabels } from './browserToolCard'
+import { TextSection, BlocksBody, toolErrOf, ToolCallCard, type DetailLabels } from './browserToolCard'
 
 export function NodeContent(props: {
   node: SurfaceNode
@@ -83,11 +82,7 @@ export function msgKindsOf(n: SurfaceNode, conv: ConversationNodeLike | undefine
       else if (k === 'tool-call') tool = true
     }
   }
-  return {
-    think,
-    tool: tool || (Array.isArray(n.calls) && n.calls.length > 0),
-    answer: typeof n.text === 'string' && n.text !== '',
-  }
+  return { think, tool: tool || (Array.isArray(n.calls) && n.calls.length > 0), answer: typeof n.text === 'string' && n.text !== '' }
 }
 
 export const ROW_KINDS = ['think', 'tool', 'answer'] as const

@@ -1,8 +1,7 @@
 import { copyFile, link, mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { attachmentOf, isImageName, leafNameOf } from '../shared/attachment'
-import type { AttachmentRef } from '../shared/attachment'
+import { attachmentOf, isImageName, leafNameOf, type AttachmentRef } from '../shared/attachment'
 import { type ColdReadGate, makeColdReadGate } from './coldRead'
 import { failure, leaseOf, mountPostRoute, observeOf, readBody, reply } from './postRoute'
 import { asRecord } from './record'
@@ -40,7 +39,7 @@ function attachmentIn(value: unknown, id: string, depth: number): AttachmentRef 
   }
   if (value === null || typeof value !== 'object') return null
   const ref = attachmentOf(value)
-  if (ref !== null && ref.attachmentId === id) return ref
+  if (ref?.attachmentId === id) return ref
   for (const child of Object.values(value as Record<string, unknown>)) {
     const hit = attachmentIn(child, id, depth + 1)
     if (hit !== null) return hit

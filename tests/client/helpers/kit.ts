@@ -1,8 +1,7 @@
 import { afterEach } from 'vitest'
 import { act, type ReactElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { DICTS } from '../../../src/client/i18n'
-import type { Translate } from '../../../src/client/i18n'
+import { DICTS, type Translate } from '../../../src/client/i18n'
 import { makeViewKit, type ViewKit } from '../../../src/client/viewkit'
 import type { SurfaceNode } from '../../../src/shared/types'
 import { systemOf, type Assembled } from '../../../src/shared/assemble'
@@ -25,7 +24,7 @@ export function surfaceNodeAt(seq: number, over: Partial<SurfaceNode> = {}): Sur
 export function makeTranslate(active = 'en', dicts: Record<string, Record<string, string>> = DICTS): Translate {
   return (key, params) => {
     let s = dicts[active]?.[key] ?? dicts.en[key] ?? key
-    if (params) for (const k in params) s = s.replace('{' + k + '}', String(params[k]))
+    if (params) for (const k in params) s = s.replace(`{${k}}`, String(params[k]))
     return s
   }
 }
@@ -158,7 +157,7 @@ export function pinRect(el: Element, width: number, height = 0): void {
 }
 
 export function domRect(left: number, top: number, width: number, height: number): DOMRect {
-  return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect
+  return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }
 }
 
 export async function click(el: HTMLElement): Promise<void> {
@@ -259,7 +258,7 @@ export class ControlledResizeObserver {
         ...(border ? { borderBoxSize: [{ blockSize: height, inlineSize }] } : {}),
         contentRect: { height },
       } as unknown as ResizeObserverEntry],
-      this as unknown as ResizeObserver,
+      this,
     )
   }
 }

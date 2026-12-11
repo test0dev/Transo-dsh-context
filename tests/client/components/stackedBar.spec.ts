@@ -222,12 +222,9 @@ describe('StackedBar hover link', () => {
   test('floatTip places the segment tip beside the Session panel and drops it on leave', async () => {
     function FloatHarness(props: { parts: PartsPart[]; max: number }) {
       const [hoverKey, setHoverKey] = useState<string | null>(null)
-      return h(StackedBar, {
-        parts: props.parts, max: props.max, hoverKey, onHoverKey: setHoverKey, floatTip: true,
-      })
+      return h(StackedBar, { parts: props.parts, max: props.max, hoverKey, onHoverKey: setHoverKey, floatTip: true })
     }
-    const m = await mount(h('aside', { 'data-session-panel': 'docked' },
-      h(FloatHarness, { parts: [part('system', 300), part('user', 700)], max: 2000 })))
+    const m = await mount(h('aside', { 'data-session-panel': 'docked' }, h(FloatHarness, { parts: [part('system', 300), part('user', 700)], max: 2000 })))
     const panel = query(m.container, 'aside')
     Object.defineProperty(panel, 'getBoundingClientRect', { configurable: true, value: () => domRect(800, 0, 360, 700) })
     const wrap = query(m.container, '.lc-stacked-wrap')
@@ -241,7 +238,7 @@ describe('StackedBar hover link', () => {
     assert.ok(tip.className.includes('lc-tip-fixed'))
     assert.equal(tip.style.left, '642px')
     assert.equal(tip.style.top, '85px')
-    assert.equal(query<HTMLElement>(tip, '.lc-bar-tip-head .lc-bar-tip-dot').style.background, 'rgb(18, 52, 86)')
+    assert.equal(query(tip, '.lc-bar-tip-head .lc-bar-tip-dot').style.background, 'rgb(18, 52, 86)')
     assert.deepEqual(statRows(tip), ['System Prompt', '≈300', '30% of used context'])
     await unhover(query(m.container, '.lc-stacked'))
     assert.equal(tip.className, 'lc-tip lc-bar-tip lc-tip-fixed')
@@ -307,18 +304,10 @@ describe('StackedBar reserve masks', () => {
   })
 
   test('a zero-extent mask is dropped; an output-only reserve renders the rightmost mask alone', async () => {
-    const m = await mount(h(HoverHarness, {
-      parts: [part('user', 100)],
-      max: 1000,
-      reserve: { threshold: 1000, headroom: 0, output: 0 },
-    }))
+    const m = await mount(h(HoverHarness, { parts: [part('user', 100)], max: 1000, reserve: { threshold: 1000, headroom: 0, output: 0 } }))
     assert.equal(queryAll(m.container, '.lc-reserve').length, 0)
     assert.equal(queryAll(m.container, '.lc-trigger').length, 0)
-    await m.update(h(HoverHarness, {
-      parts: [part('user', 100)],
-      max: 1000,
-      reserve: { threshold: 900, headroom: 0, output: 100 },
-    }))
+    await m.update(h(HoverHarness, { parts: [part('user', 100)], max: 1000, reserve: { threshold: 900, headroom: 0, output: 100 } }))
     assert.equal(queryAll(m.container, '.lc-reserve-headroom').length, 0)
     assert.equal(queryAll(m.container, '.lc-trigger').length, 0)
     const output = query(m.container, '.lc-reserve-output')
@@ -458,18 +447,18 @@ describe('StackedBar minBand floor', () => {
     assert.ok(queryAll(few.container, '.lc-stacked-seg').every(s => s.className.includes('animate-lc-stacked-in')))
     await few.unmount()
 
-    const atCap = Array.from({ length: SEGMENT_ANIMATION_MAX }, (_, i) => part('n' + String(i), 10))
+    const atCap = Array.from({ length: SEGMENT_ANIMATION_MAX }, (_, i) => part(`n${String(i)}`, 10))
     const capped = await mount(h(StackedBar, { parts: atCap }))
     const cappedSegs = queryAll(capped.container, '.lc-stacked-seg')
     assert.ok(cappedSegs.every(s => s.className.includes('animate-lc-stacked-in')))
     assert.equal(capped.container.querySelectorAll('.lc-stacked-seg')[0].getAttribute('style')?.includes('--lc-i'), true)
     await capped.unmount()
 
-    const many = Array.from({ length: SEGMENT_ANIMATION_MAX + 1 }, (_, i) => part('n' + String(i), 10))
+    const many = Array.from({ length: SEGMENT_ANIMATION_MAX + 1 }, (_, i) => part(`n${String(i)}`, 10))
     const m = await mount(h(StackedBar, { parts: many }))
     const segs = queryAll(m.container, '.lc-stacked-seg')
     assert.equal(segs.length, many.length)
-    assert.deepEqual(segs.filter(s => /animate-/.test(s.className)), [])
+    assert.deepEqual(segs.filter(s => s.className.includes('animate-')), [])
     assert.equal(segs[0].getAttribute('style')?.includes('--lc-i'), false, 'no stagger delay left behind')
     await m.unmount()
   })
@@ -523,7 +512,6 @@ function req(over: Partial<RequestRecord>): RequestRecord {
   }
 }
 
-
 const FULL = { system: 100, tools: 200, user: 300, inject: 50, assistant: 400, tool: 250, total: 1300 }
 
 const CHIP_ANATOMY = ['', 'lc-chip-label', 'lc-chip-nums']
@@ -538,9 +526,7 @@ describe('RequestDetail header', () => {
   })
 
   test('step detail: title, time, usage chips, per-category chips', async () => {
-    const m = await mount(h(RequestDetail, {
-      request: req({ prompt: 1000, output: 120, cacheRead: 500, tps: 60.5, activeMs: 45_200 }),
-    }))
+    const m = await mount(h(RequestDetail, { request: req({ prompt: 1000, output: 120, cacheRead: 500, tps: 60.5, activeMs: 45_200 }) }))
     const head = text(query(m.container, '.lc-detail-head'))
     assert.ok(head.includes('Turn 1 · Step 1'))
     assert.ok(head.includes('Turn 1 · Step 1 of 1'), 'no stepsOf getter degrades to a 1-step turn')
@@ -636,10 +622,7 @@ describe('RequestDetail header', () => {
     assert.equal(chip.getAttribute('title'), 'Context compacted (summary replaced 3 messages)')
     await m.unmount()
 
-    const m4 = await mount(h(RequestDetail, {
-      request: req({}),
-      marker: { seq: 9, time: 1, kind: 'prune' },
-    }))
+    const m4 = await mount(h(RequestDetail, { request: req({}), marker: { seq: 9, time: 1, kind: 'prune' } }))
     assert.equal(queryAll(m4.container, '.lc-detail-marker').length, 0)
     await m4.unmount()
 
@@ -759,10 +742,7 @@ describe('RequestDetail brief section', () => {
       ],
       response: surfaceNode({ seq: 25, cat: 'assistant', calls: ['bash', 'write'], text: 'done' }),
     }
-    const m = await mount(h(RequestDetail, {
-      request: req({}), brief,
-      convOf: (seq) => seq === 21 ? convOk : undefined,
-    }))
+    const m = await mount(h(RequestDetail, { request: req({}), brief, convOf: (seq) => seq === 21 ? convOk : undefined }))
     const rows = queryAll(m.container, '.lc-brief-row')
     assert.equal(rows.length, 3)
     assert.ok(text(rows[0]).includes('please refactor this'), 'opener row carries the user text')
@@ -797,10 +777,7 @@ describe('RequestDetail brief section', () => {
       ],
       response: surfaceNode({ seq: 25, cat: 'assistant', text: 'reply text' }),
     }
-    const m = await mount(h(RequestDetail, {
-      request: req({}), brief, onLocate,
-      convOf: (seq) => seq === 21 ? convOk : undefined,
-    }))
+    const m = await mount(h(RequestDetail, { request: req({}), brief, onLocate, convOf: (seq) => seq === 21 ? convOk : undefined }))
     const rows = queryAll(m.container, '.lc-brief-row')
     assert.equal(rows[0].tagName, 'BUTTON', 'rows become buttons when locate is wired')
     assert.equal(queryAll(rows[1], '.lc-br-err-dot').length, 1)
@@ -808,13 +785,13 @@ describe('RequestDetail brief section', () => {
     assert.ok(chip.className.includes('lc-brief-chip-link'))
     await click(chip)
     assert.deepEqual(calls, [{ seq: 22, isResponse: false }], 'stopPropagation keeps the row handler out')
-    await click(rows[1] as HTMLElement)
+    await click(rows[1])
     assert.deepEqual(calls[1], { seq: 21, isResponse: false })
-    await click(rows[2] as HTMLElement)
+    await click(rows[2])
     assert.deepEqual(calls[2], { seq: 25, isResponse: true })
     const replyChip = query(rows[2], '.lc-brief-chip')
     assert.ok((replyChip.getAttribute('title') ?? '').includes('Reveal in Context Browser'))
-    await click(rows[0] as HTMLElement)
+    await click(rows[0])
     assert.deepEqual(calls[3], { seq: 1, isResponse: false })
     await m.unmount()
   })
@@ -840,11 +817,7 @@ describe('RequestDetail brief section', () => {
       44: { kind: 'assistant', seq: 44, blocks: [{ kind: 'tool-call', name: 'write', argsRaw: '{"file_path":"a.ts"}' }] },
     }
     const render = async (list: SurfaceNode[]) => {
-      const m = await mount(h(RequestDetail, {
-        request: req({}),
-        brief: { inputs: list },
-        convOf: (seq) => convs[seq],
-      }))
+      const m = await mount(h(RequestDetail, { request: req({}), brief: { inputs: list }, convOf: (seq) => convs[seq] }))
       return m
     }
     const chipText = (m: Awaited<ReturnType<typeof render>>, i: number) =>
@@ -907,10 +880,7 @@ describe('RequestDetail brief section', () => {
     const onLocate = (n: SurfaceNode, isResponse: boolean): void => {
       calls.push({ seq: n.seq, isResponse })
     }
-    const brief: StepBrief = {
-      opener: surfaceNode({ seq: 1, cat: 'user' }),
-      inputs: [],
-    }
+    const brief: StepBrief = { opener: surfaceNode({ seq: 1, cat: 'user' }), inputs: [] }
     const m = await mount(h(RequestDetail, { request: req({}), brief, onLocate }))
     const rows = queryAll(m.container, '.lc-brief-row')
     assert.equal(rows.length, 2, 'the opener row plus the ALWAYS-present In row')
@@ -918,7 +888,7 @@ describe('RequestDetail brief section', () => {
     assert.equal(queryAll(rows[0], '.lc-brief-text').length, 0, 'no text span without preview')
     assert.ok(text(rows[1]).includes('(nothing new)'), 'the empty In row carries the placeholder')
     assert.equal(queryAll(rows[1], '.lc-brief-chip').length, 0, 'empty state carries no chips')
-    await click(rows[1] as HTMLElement)
+    await click(rows[1])
     assert.deepEqual(calls, [], 'a row without a node stays inert even with locate wired')
     await m.unmount()
 

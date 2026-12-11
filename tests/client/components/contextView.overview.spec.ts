@@ -7,13 +7,11 @@ import { TestClientCtx, TestLocale, asClientCtx } from '../helpers/harness'
 import { click, flush, mount, pinRect, query, queryAll, text, until, silenceWindowErrors, makeKit } from '../helpers/kit'
 import { buttonByText, makeView, mountRich, projectionsFor, settingsWith, T0, timeline, richTimeline } from './contextViewHarness'
 import { createContextSettings } from '../../../src/client/settings'
-import { type UseChatLike } from '../../../src/client/services'
 import { makeAgentHeads } from '../../../src/client/agentHeads'
 import { makeContextView, browserCapOf } from '../../../src/client/components/contextView'
 import { pickValue } from './browserHarness'
 
 describe('contextView.overview', () => {
-
 
 function stepsTimeline(n: number) {
   return timeline({
@@ -160,8 +158,8 @@ describe('ContextView — projection guards', () => {
 
     for (const props of [
       { sessionId: 'sv-none' },
-      { sessionId: '', useProjection: () => undefined },
-      { useProjection: () => undefined },
+      { sessionId: '', useProjection: () => {} },
+      { useProjection: () => {} },
     ]) {
       const m = await mount(h(View, props))
       assert.equal(queryAll(m.container, '.lc-empty').length, 0, 'no text mask covers the cold layout')
@@ -192,7 +190,7 @@ describe('ContextView — projection guards', () => {
   test('a cold read that settles without data surfaces the retryable failure, not a stall', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve({ ok: false, status: 500, json: async () => null } as Response))
     const View = makeView(new TestClientCtx())
-    const m = await mount(h(View, { sessionId: 'sv-cold-fail', useProjection: () => undefined }))
+    const m = await mount(h(View, { sessionId: 'sv-cold-fail', useProjection: () => {} }))
     await until(() => text(m.container).includes(DICT_EN['detail.loadFailed']), 'the failure note never surfaced')
     assert.equal(queryAll(m.container, '.lc-loading-lane, .lc-skel-plot').length, 0, 'the failure notes replace the placeholders')
     await act(async () => {
@@ -203,10 +201,7 @@ describe('ContextView — projection guards', () => {
 
   test('a corrupt timeline is sanitized and the whole tab still renders empty-section states', async () => {
     const View = makeView(new TestClientCtx())
-    const m = await mount(h(View, {
-      sessionId: 'sv-garbage',
-      useProjection: projectionsFor(timeline(), {}),
-    }))
+    const m = await mount(h(View, { sessionId: 'sv-garbage', useProjection: projectionsFor(timeline(), {}) }))
     assert.ok(text(m.container).includes(DICT_EN['overview.title']))
     assert.ok(text(m.container).includes(DICT_EN['stats.title']))
     assert.ok(text(m.container).includes(DICT_EN['timeline.empty']))
@@ -215,7 +210,7 @@ describe('ContextView — projection guards', () => {
     assert.ok(text(m.container).includes(DICT_EN['footer']))
     assert.ok(m.container.querySelector('.lc-br-cats') !== null)
     const comp = queryAll(m.container, '.lc-card').find(c => text(c).includes(DICT_EN['overview.title']))
-    assert.ok(comp !== undefined && comp.querySelector('.lc-card-sub') === null)
+    assert.ok(comp?.querySelector('.lc-card-sub') === null)
     await m.unmount()
   })
 
@@ -417,7 +412,7 @@ describe('ContextView — locale and settings', () => {
         { kind: 'tool', seq: 7, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/z.ts' }) } },
         { kind: 'tool', seq: 8, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/a.ts' }) } },
         { kind: 'tool', seq: 9, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/z.ts' }) } },
-      ] } })) as UseChatLike,
+      ] } })),
     }))
     assert.ok(buttonByText(m.container, DICT_EN['gran.turn']).className.includes('lc-gran-on'))
     assert.ok(buttonByText(m.container, DICT_EN['gran.delta']).className.includes('lc-gran-on'))
@@ -444,10 +439,7 @@ describe('ContextView — error boundary', () => {
         },
       }
       const View = makeView(new TestClientCtx(), flaky)
-      const m = await mount(h(View, {
-        sessionId: 'sv-err',
-        useProjection: projectionsFor(richTimeline()),
-      }))
+      const m = await mount(h(View, { sessionId: 'sv-err', useProjection: projectionsFor(richTimeline()) }))
       assert.ok(text(m.container).includes(DICT_EN.error))
       assert.ok(text(m.container).includes('boom-settings'))
 
@@ -584,7 +576,7 @@ function mountBig(sessionId: string) {
   return mount(h(View, {
     sessionId,
     useProjection: projectionsFor(bigTimeline()),
-    useChat: (selector => selector({ legacy: { nodes: [] } })) as UseChatLike,
+    useChat: (selector => selector({ legacy: { nodes: [] } })),
   }))
 }
 
@@ -641,7 +633,7 @@ describe('ContextView below-fold lazy mount', () => {
         events: [{ seq: 1, time: 1, kind: 'inject', tokens: 1 }],
         fileOps: [{ seq: 2, path: '/src/a.ts', kind: 'read', tool: 'read', err: false, added: 0, removed: 0 }],
       })),
-      useChat: (selector => selector({ legacy: { nodes: [] } })) as UseChatLike,
+      useChat: (selector => selector({ legacy: { nodes: [] } })),
     }))
     try {
       assert.equal(queryAll(m.container, '.lc-loading-lane').length, 4, 'the four cards reserve their bodies')
@@ -665,7 +657,7 @@ describe('ContextView below-fold lazy mount', () => {
         useProjection: projectionsFor(timeline({
           fileOps: [{ seq: 2, path: '/src/a.ts', kind: 'read', tool: 'read', err: false, added: 0, removed: 0 }],
         })),
-        useChat: (selector => selector({ legacy: { nodes: [] } })) as UseChatLike,
+        useChat: (selector => selector({ legacy: { nodes: [] } })),
       }))
       const pill = queryAll(second.container, '.lc-ledger-in-chips .lc-ledger-chip').find(el => text(el).startsWith(DICT_EN['files.kind.read']))
       assert.ok(pill !== undefined)

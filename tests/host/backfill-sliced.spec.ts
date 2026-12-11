@@ -62,7 +62,7 @@ function ownCacheStub(
 
 function activityReference(events: readonly SessionEvent[]): unknown {
   const ctx = new Context()
-  const registry = new SessionProjectionRegistry(ctx as never)
+  const registry = new SessionProjectionRegistry(ctx)
   registry.register(createContextTimelineDefinition({}, () => false) as never)
   registry.register(createContextActivityDefinition() as never)
   registry.register(createContextHeadersDefinition() as never)
@@ -85,7 +85,7 @@ interface SliceRig {
 
 function referenceRows(events: SessionEvent[], id: string): unknown {
   const ctx = new Context()
-  const registry = new SessionProjectionRegistry(ctx as never)
+  const registry = new SessionProjectionRegistry(ctx)
   registry.register(createContextTimelineDefinition({}, () => true) as never)
   registry.register(createContextActivityDefinition() as never)
   registry.register(createContextHeadersDefinition() as never)
@@ -106,22 +106,15 @@ function armSliced(ctx: Context, eventsById: Map<string, SessionEvent[]>, opts: 
 } = {}): SliceRig {
   const route: RouteBox = {}
   const state = fakeState([...eventsById.keys()].map(id => ({ header: { id, cwd: `/repo/${id}` } })))
-  const rig: SliceRig = {
-    route,
-    writes: new Map(),
-    prepares: [],
-    coldSnapshots: state.coldSnapshots,
-    restoreCalls: [],
-    viewed: 0,
-  }
-  const registry = new SessionProjectionRegistry(ctx as never)
+  const rig: SliceRig = { route, writes: new Map(), prepares: [], coldSnapshots: state.coldSnapshots, restoreCalls: [], viewed: 0 }
+  const registry = new SessionProjectionRegistry(ctx)
   registry.register(createContextTimelineDefinition({}, () => true) as never)
   registry.register(createContextActivityDefinition() as never)
   registry.register(createContextHeadersDefinition() as never)
   const realRestore = registry.restore.bind(registry)
   registry.restore = ((...args: Parameters<typeof realRestore>) => {
     rig.restoreCalls.push((args[1] as SessionEvent[]).length)
-    if (opts.hostileRestoreAt !== undefined && rig.restoreCalls.length === opts.hostileRestoreAt) return undefined
+    if (opts.hostileRestoreAt !== undefined && rig.restoreCalls.length === opts.hostileRestoreAt) return
     return realRestore(...args)
   }) as typeof registry.restore
   if (opts.dataBacked === true) {
@@ -129,13 +122,13 @@ function armSliced(ctx: Context, eventsById: Map<string, SessionEvent[]>, opts: 
     registry.viewCheckpoint = ((...args: Parameters<typeof realViewCheckpoint>) => {
       rig.viewed++
       return realViewCheckpoint(...args)
-    }) as typeof registry.viewCheckpoint
+    })
     if (opts.noViewCheckpoint === true) (registry as unknown as { viewCheckpoint?: unknown }).viewCheckpoint = undefined
   }
   ctx.provide('connection', connectionOf(route))
   ctx.provide('sessionQuery', { listSessions: async () => state.listed })
   ctx.provide('sessionProjectionCache', {
-    cachedSnapshot: () => undefined,
+    cachedSnapshot: () => {},
     coldSnapshot: (header: { id: string }) => {
       state.coldSnapshots.push(header.id)
       return { asOfSeq: 0, values: opts.coldValues ?? {} }
@@ -158,9 +151,7 @@ function armSliced(ctx: Context, eventsById: Map<string, SessionEvent[]>, opts: 
     },
   })
   const threwPrepare = new Set<string>()
-  const sessionsFace: Record<string, unknown> = {
-    get: (id: string) => (state.live.has(id) || threwPrepare.has(id) ? { id } : undefined),
-  }
+  const sessionsFace: Record<string, unknown> = { get: (id: string) => (state.live.has(id) || threwPrepare.has(id) ? { id } : undefined) }
   if (opts.dataBacked === true) sessionsFace.announce = () => {}
   if (opts.noPrepare !== true) {
     sessionsFace.prepare = (id: string, o: { seed: SessionEvent[]; meta: unknown; inheritedEventCount: number }) => {
@@ -807,16 +798,8 @@ describe('the sliced cold fold (issue #145)', () => {
     ownCache.probe = async () => {
       loads++
       return loads === 1
-        ? {
-          warm: new Set(['a']),
-          identities: new Map([['a', { path: '/repo/a.jsonl', sizeBytes: 10, mtimeMs: 1 }]]),
-          rebuild: new Set(),
-        }
-        : {
-          warm: new Set(),
-          identities: new Map([['a', { path: '/repo/a.jsonl', sizeBytes: 10, mtimeMs: 3 }]]),
-          rebuild: new Set(['a']),
-        }
+        ? { warm: new Set(['a']), identities: new Map([['a', { path: '/repo/a.jsonl', sizeBytes: 10, mtimeMs: 1 }]]), rebuild: new Set() }
+        : { warm: new Set(), identities: new Map([['a', { path: '/repo/a.jsonl', sizeBytes: 10, mtimeMs: 3 }]]), rebuild: new Set(['a']) }
     }
     const handle = watchActivityBackfill(ctx, undefined, undefined, { ownCache, config: {} })
     await trigger(route)
@@ -944,7 +927,7 @@ describe('Config validator (cordis Standard Schema face)', () => {
   })
 
   test('unknown keys merge through (schemastery objects are not key-strict)', () => {
-    assert.equal(deref(Config({ unknown: 1 } as unknown as Config).maxEvents), DEFAULT_BOUNDS.maxEvents)
+    assert.equal(deref(Config({ unknown: 1 }).maxEvents), DEFAULT_BOUNDS.maxEvents)
   })
 })
 

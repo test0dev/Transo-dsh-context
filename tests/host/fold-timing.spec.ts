@@ -18,7 +18,7 @@ function step(seq: number, startMs: number, lmMs: number, opts: { tokenMs?: numb
     ? undefined
     : [chunkRec(startMs + opts.tokenMs, { type: 'text-delta', text: 'x' })]
   events.push(
-    assistantMessage(seq + 1, { time: startMs + lmMs, usage: opts.usage as never, stream }),
+    assistantMessage(seq + 1, { time: startMs + lmMs, usage: opts.usage, stream }),
     { type: 'step/end', seq: seq + 2, time: startMs + lmMs + 4000 },
   )
   return events
@@ -176,8 +176,8 @@ describe('timing — tool call durations', () => {
     const events: TimelineEvent[] = []
     let seq = 1
     for (let i = 0; i < 17; i++) {
-      events.push({ type: 'tool/call', seq: seq++, time: i * 1_000, data: { callId: 'c' + i, name: 't' + i, arguments: '{}' } })
-      events.push(toolResult(seq++, { callId: 'c' + i, content: text('ok'), time: i * 1_000 + (i === 0 ? 100 : 5_000) }))
+      events.push({ type: 'tool/call', seq: seq++, time: i * 1_000, data: { callId: `c${i}`, name: `t${i}`, arguments: '{}' } })
+      events.push(toolResult(seq++, { callId: `c${i}`, content: text('ok'), time: i * 1_000 + (i === 0 ? 100 : 5_000) }))
     }
     const { state } = driveTimeline(events)
     assert.equal(Object.keys(state.timing?.tools ?? {}).length, 16)
@@ -253,13 +253,7 @@ describe('timing — PTC sub-dispatches', () => {
   test('dispatched starts stay bounded when the program never settles them', () => {
     const events: TimelineEvent[] = [runCode(1, 0)]
     for (let i = 0; i < 210; i++) {
-      events.push(codeDispatchStart(10 + i, {
-        rootCallId: 'rc1',
-        subCallId: `rc1:ptc:${i}`,
-        name: 'read',
-        arguments: {},
-        time: 10 + i,
-      }))
+      events.push(codeDispatchStart(10 + i, { rootCallId: 'rc1', subCallId: `rc1:ptc:${i}`, name: 'read', arguments: {}, time: 10 + i }))
     }
     const { state } = driveTimeline(events)
     assert.equal(Object.keys(state.pendingCodeStarts ?? {}).length, 200)
@@ -408,10 +402,7 @@ describe('timing — the generation split (reasoning / text / tool args)', () =>
   test('a stream with no block marker contributes no split (the card keeps the un-split shape)', () => {
     const { state } = driveTimeline([
       stepStart(1, { time: 0 }),
-      assistantMessage(2, {
-        time: 1_000,
-        stream: [{ type: 'text-chunks', time0: 100, index: 0, dt: [], texts: ['hi'] }],
-      }),
+      assistantMessage(2, { time: 1_000, stream: [{ type: 'text-chunks', time0: 100, index: 0, dt: [], texts: ['hi'] }] }),
     ])
     assert.deepEqual(
       [state.timing?.genMs, state.timing?.reasoningMs, state.timing?.textMs, state.timing?.toolArgMs, state.timing?.textBlocks],
@@ -774,7 +765,7 @@ describe('timing — the idle carve (eventless stretches price out of the active
   test('a heartbeat flood skips the carve and keeps the wall figure whole', () => {
     const events: TimelineEvent[] = [stepStart(1, { time: 0 })]
     for (let i = 0; i < 1_030; i++) {
-      events.push(toolCall(i + 2, { callId: 'c' + i, name: 'bash', time: 1_000 + i }))
+      events.push(toolCall(i + 2, { callId: `c${i}`, name: 'bash', time: 1_000 + i }))
     }
     events.push(stepEnd(1_100, { time: 800_000 }))
     const { state } = driveTimeline(events)
@@ -859,8 +850,8 @@ describe('cumulative tallies in the fold', () => {
     const log: ReturnType<typeof toolCall>[] = [...baseLog()] as never[]
     for (let i = 0; i < 130; i++) {
       const seq = 4 + i * 2
-      log.push(toolCall(seq, { callId: 'c' + i, name: 'tool_' + i, arguments: '{}' }))
-      log.push(toolResult(seq + 1, { callId: 'c' + i, content: [{ type: 'text', text: 'ok' }] }))
+      log.push(toolCall(seq, { callId: `c${i}`, name: `tool_${i}`, arguments: '{}' }))
+      log.push(toolResult(seq + 1, { callId: `c${i}`, content: [{ type: 'text', text: 'ok' }] }))
     }
     const proto = log.length
     log.push(toolCall(proto, { callId: 'p', name: '__proto__', arguments: '{}' }))

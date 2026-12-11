@@ -99,12 +99,12 @@ describe('dsh-context host plugin', () => {
       listSessions: async () => [...ctx.sessions.list()].map(session => ({ header: session.header, live: true, persisted: true })),
     })
     ctx.provide('sessionProjectionCache', {
-      cachedSnapshot: () => undefined,
+      cachedSnapshot: () => {},
       coldSnapshot: () => ({ asOfSeq: -1, values: {} }),
       write: async () => {},
     })
     ctx.provide('sessionPersistence', {
-      stat: async () => undefined,
+      stat: async () => {},
       open: async (id: string) => ({
         header: { id, version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false },
         inheritedEventCount: 0,
@@ -155,12 +155,12 @@ describe('dsh-context host plugin', () => {
       listSessions: async () => [{ header: { id: 'cold', version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false } }],
     })
     ctx.provide('sessionProjectionCache', {
-      cachedSnapshot: () => undefined,
+      cachedSnapshot: () => {},
       coldSnapshot: () => ({ asOfSeq: -1, values: {} }),
       write: async () => {},
     })
     ctx.provide('sessionPersistence', {
-      stat: async () => undefined,
+      stat: async () => {},
       open: async (id: string) => ({
         header: { id, version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false },
         inheritedEventCount: 0,
@@ -172,20 +172,20 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(plugin, noConfig)
     const backfill = await until(() => routes.get('/api/dsh-context/backfill'), 'backfill route mounted')
-    await backfill.fetch!(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
-    await backfill.fetch!(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
+    await backfill.fetch(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
+    await backfill.fetch(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
     await new Promise(resolve => setTimeout(resolve, 150))
     await ctx.fiber.dispose()
     const pending = new Context()
     pending.provide('connection', { fetch: { register: () => () => {} } })
     pending.provide('sessionQuery', { listSessions: async () => [] })
     pending.provide('sessionProjectionCache', {
-      cachedSnapshot: () => undefined,
+      cachedSnapshot: () => {},
       coldSnapshot: () => ({ asOfSeq: -1, values: {} }),
       write: async () => {},
     })
     pending.provide('sessionPersistence', {
-      stat: async () => undefined,
+      stat: async () => {},
       open: async (id: string) => ({
         header: { id, version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false },
         inheritedEventCount: 0,
@@ -274,7 +274,7 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin({
       name: 'my-agent-tools',
       apply(agentCtx) {
-        const toolsFace = (agentCtx as any).tools
+        const toolsFace = (agentCtx as unknown as { tools: { register(definition: unknown): () => void } }).tools
         toolsFace.register({ name: 'custom_dynamic_tool', description: 'd', parameters: { type: 'object' } })
       },
     })
@@ -350,7 +350,7 @@ describe('dsh-context host plugin', () => {
 
     assert.ok(routes.has('/api/dsh-context/attachment'), 'the attachment-location route registered beside the detail route')
     const route = routes.get('/api/dsh-context/detail')
-    assert.ok(route !== undefined && route.fetch !== undefined, 'the detail route registered')
+    assert.ok(route?.fetch !== undefined, 'the detail route registered')
     const response = await route.fetch(new Request('http://dsh.test/api/dsh-context/detail', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -384,7 +384,7 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin(SessionStore)
     const fiber = ctx.plugin(plugin, noConfig)
     const session = ctx.sessions.create()
-    assert.doesNotThrow(() => appendRealEnvelopes(session), 'an absent registry leaves the plugin inert')
+    assert.doesNotThrow(() => { appendRealEnvelopes(session) }, 'an absent registry leaves the plugin inert')
     assert.equal(ctx.get('sessionProjections'), undefined)
     assert.notEqual((fiber as unknown as { state: number }).state, 2, 'the fiber is not ACTIVE without its inject')
 
@@ -503,8 +503,7 @@ describe('streamTimingOf', () => {
     assert.deepEqual(streamTimingOf([], 100), { spans: [] })
     assert.deepEqual(streamTimingOf([chunk(500, 'text')], Number.NaN), { spans: [] })
     assert.deepEqual(streamTimingOf([{ type: 'text-chunks', time0: 1, index: 0, dt: [], texts: ['a'] }], 100).spans, [])
-    assert.equal(streamTimingOf([{ type: 'chunk', time: 2, chunk: { type: 'text-delta', text: 'x' } }], Number.NaN).firstToken, 2,
-      'the token scan survives a non-finite endTime')
+    assert.equal(streamTimingOf([{ type: 'chunk', time: 2, chunk: { type: 'text-delta', text: 'x' } }], Number.NaN).firstToken, 2, 'the token scan survives a non-finite endTime')
     const hostile = streamTimingOf([
       null, 7, 'x',
       { type: 'chunk' },
@@ -662,7 +661,7 @@ function fullVal(): TimelineState {
 }
 
 interface SweepHarness extends FakeCtx {
-  ran(): Promise<void>
+  ran: () => Promise<void>
 }
 
 function ctxOf(table: TableHarness | undefined, onFirstUpdate?: () => void): SweepHarness {
@@ -703,10 +702,7 @@ function tableFace(harness: TableHarness, onFirstUpdate?: () => void) {
 function legacyRecord(val: unknown, ver = LEGACY_VERSION): RecordShape {
   return {
     identity: { formatVersion: 4, createdAt: 1, cwd: '/w', isSeeded: false, inheritedEventCount: 0 },
-    rows: {
-      [ROW_KEY]: { ver, seq: 5, val },
-      contextHeaders: { ver: 1, seq: 5, val: { headers: [] } },
-    },
+    rows: { [ROW_KEY]: { ver, seq: 5, val }, contextHeaders: { ver: 1, seq: 5, val: { headers: [] } } },
   }
 }
 
@@ -786,7 +782,7 @@ describe('the timeline row sweep (issue #217)', () => {
   })
 
   test('a missing domain or table arms nothing', async () => {
-    for (const storageDomain of [undefined, 42, {}, { get: () => undefined }]) {
+    for (const storageDomain of [undefined, 42, {}, { get: () => {} }]) {
       const fake = fakeCtx(storageDomain === undefined ? {} : { storageDomain }, {
         injectAll: true,
         logger: { info: () => {}, warn: () => {} },
@@ -837,14 +833,8 @@ async function boot() {
 }
 
 function appendAnything(session: Session): void {
-  session.append('request/header', {
-    header: { config: { model: 'deepseek-v4-flash', provider: 'deepseek' } },
-    reason: 'initial',
-  })
-  session.append('user/message', {
-    content: [{ type: 'text', text: 'hi' }],
-    source: { kind: 'user' },
-  } as never, { surfaceOp: 'append' })
+  session.append('request/header', { header: { config: { model: 'deepseek-v4-flash', provider: 'deepseek' } }, reason: 'initial' })
+  session.append('user/message', { content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } } as never, { surfaceOp: 'append' })
 }
 
 describe('fallback units over the real registry', () => {

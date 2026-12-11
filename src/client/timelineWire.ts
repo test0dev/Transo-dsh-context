@@ -1,18 +1,18 @@
-import type {
-  ContextTimeline,
-  ContextTimelineDetail,
-  HeaderRecord,
-  HeaderTool,
-  HistoryPage,
-  HistoryPart,
-  HistoryRow,
-  RecentFacts,
-  RequestRecord,
-  SurfaceNode,
-  SurfaceNodeWindow,
-  SystemPromptNode,
+import {
+  HISTORY_PARTS,
+  type ContextTimeline,
+  type ContextTimelineDetail,
+  type HeaderRecord,
+  type HeaderTool,
+  type HistoryPage,
+  type HistoryPart,
+  type HistoryRow,
+  type RecentFacts,
+  type RequestRecord,
+  type SurfaceNode,
+  type SurfaceNodeWindow,
+  type SystemPromptNode,
 } from '../shared/types'
-import { HISTORY_PARTS } from '../shared/types'
 import { CATS } from '../shared/categories'
 import type { ContextDelta } from '../shared/delta'
 import type { IncrementCat } from '../shared/increment'
@@ -163,12 +163,7 @@ export function factsOf(value: unknown): FactsRead | null {
       ...(events === undefined ? {} : { events }),
       ...(fileOps === undefined
         ? {}
-        : {
-          files: {
-            fileOps,
-            ...(fileOpsFloor === undefined ? {} : { fileOpsFloor }),
-          },
-        }),
+        : { files: { fileOps, ...(fileOpsFloor === undefined ? {} : { fileOpsFloor }) } }),
       ...(commandRows === undefined
         ? {}
         : {
@@ -198,11 +193,7 @@ export function detailOf(value: unknown): ContextTimelineDetail | null {
   if (data === null) return null
   if (typeof data.rev !== 'number' || !Number.isFinite(data.rev) || data.rev < 0) return null
   const head = timelineOf(data.head)
-  return {
-    rev: data.rev,
-    ...(head !== null ? { head } : {}),
-    ...collectionsOf(data),
-  }
+  return { rev: data.rev, ...(head !== null ? { head } : {}), ...collectionsOf(data) }
 }
 
 const HISTORY_PART_SET = new Set<HistoryPart>(HISTORY_PARTS)
@@ -263,6 +254,7 @@ export function deltaOf(value: unknown): ContextDelta | null {
   const viewSystems = systemsArrayOf(data.viewSystems)
   const system = nullableOf(data.system)
   const systems = systemsArrayOf(data.systems)
+  const removedSystems = systemsArrayOf(data.removedSystems)
   const tools = rowsOf(data.tools) as HeaderTool[] | undefined
   const header = nullableOf(data.header)
   const counts = countRecordOf(data.counts)
@@ -287,6 +279,7 @@ export function deltaOf(value: unknown): ContextDelta | null {
     viewSystems,
     system: system as SystemPromptNode | null,
     systems,
+    removedSystems: removedSystems ?? [],
     tools,
     header: header as HeaderRecord | null,
     counts,

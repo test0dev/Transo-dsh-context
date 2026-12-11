@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'vitest'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
-import { createContextActivityDefinition } from '../../../src/host/activity'
-import { createContextHeadersDefinition } from '../../../src/host/headers'
+import { createContextActivityDefinition, type ActivityState } from '../../../src/host/activity'
+import { createContextHeadersDefinition, type HeadersState } from '../../../src/host/headers'
 import { createContextTimelineDefinition } from '../../../src/host/timeline'
 import { canonicalLog, assistantMessage } from '../helpers/events'
 import type { TimelineEvent } from '../../../src/host/fold'
 import type { TimelineState } from '../../../src/host/foldState'
-import type { HeadersState } from '../../../src/host/headers'
-import type { ActivityState } from '../../../src/host/activity'
-import { RegistryDriver, RegistryViolationError } from './registryDriver'
-import type { Checkpoint, SessionLike } from './registryDriver'
+import { RegistryDriver, RegistryViolationError, type Checkpoint, type SessionLike } from './registryDriver'
 import { assertStatesPlainJson, driveTimeline } from '../helpers/projection'
 
 function fullLog(): TimelineEvent[] {
-  return [{ seq: 0, time: 0, type: 'session/created', data: {} } as unknown as TimelineEvent, ...canonicalLog()]
+  return [{ seq: 0, time: 0, type: 'session/created', data: {} }, ...canonicalLog()]
 }
 
 function bootSession(log = fullLog(), slim = false): { driver: RegistryDriver; session: SessionLike } {
@@ -100,7 +97,7 @@ describe('registry contract — the semantics every supported line shares', () =
     assert.ok(rows !== undefined, 'checkpoint rows are losslessly JSON-serializable')
     for (const key of ['contextTimeline', 'contextHeaders']) {
       const row = rows[key] as { ver: number; seq: number }
-      assert.equal(row.ver, key === 'contextTimeline' ? 48 : 1, 'the row carries the current state version')
+      assert.equal(row.ver, key === 'contextTimeline' ? 49 : 1, 'the row carries the current state version')
       assert.equal(row.seq, 12)
     }
   })
@@ -192,7 +189,7 @@ describe('registry contract — the semantics every supported line shares', () =
     for (const event of malformed) {
       session.events[event.seq] = event
       session.seq = event.seq + 1
-      assert.doesNotThrow(() => driver.driveEvent(session, event))
+      assert.doesNotThrow(() => { driver.driveEvent(session, event) })
     }
     assert.ok(driver.snapshot(session).values.contextTimeline !== undefined)
   })
@@ -200,8 +197,8 @@ describe('registry contract — the semantics every supported line shares', () =
   test('registry registration rules: bad stateVersion and shared-key version conflicts are refused', () => {
     const driver = new RegistryDriver()
     const def = createContextTimelineDefinition({}, () => false)
-    assert.throws(() => driver.register({ ...def, key: 'x' as never, stateVersion: -1 }), RegistryViolationError)
-    assert.throws(() => driver.register({ ...def, key: 'y' as never, stateVersion: 1.5 }), RegistryViolationError)
+    assert.throws(() => driver.register({ ...def, key: 'x', stateVersion: -1 }), RegistryViolationError)
+    assert.throws(() => driver.register({ ...def, key: 'y', stateVersion: 1.5 }), RegistryViolationError)
     driver.register(def)
     assert.doesNotThrow(() => driver.register(createContextTimelineDefinition({}, () => false)))
     assert.throws(() => driver.register({ ...def, stateVersion: def.stateVersion + 1 }), RegistryViolationError)

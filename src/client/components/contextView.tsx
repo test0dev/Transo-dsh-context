@@ -3,39 +3,34 @@ import type { Category, ContextEventRecord, RequestRecord, SurfaceNode, Timeline
 import { TimelineReserved } from './timelineReserved'
 import { briefNodes, briefOf } from '../../shared/brief'
 import { headlineOf } from '../headline'
-import type { ContextViewProps } from '../services'
-import { conversationBySeqOf, conversationNodesOf, headersOf, imageLoaderOf, projectionOf, seatKeyOf, seatOf, sessionAddressOf, unsupportedOf } from '../services'
-import type { ClientCtx, ConversationNodeLike } from '../services'
+import {
+  conversationBySeqOf, conversationNodesOf, headersOf, imageLoaderOf, projectionOf,
+  seatKeyOf, seatOf, sessionAddressOf, unsupportedOf, canOpenPathsOf, openPathVia,
+  openResourceVia, workspaceOf, type ContextViewProps, type ClientCtx, type ConversationNodeLike,
+} from '../services'
 import { makeContentFetcher, makeHeaderFetcher, useHistoryFace } from '../historyPage'
 import { makeDeltaFetcher } from '../timelineSource'
 import { useContextSession } from '../sessionData'
 import { COLD_TIMELINE } from '../coldTimeline'
 import { makeDetailNote } from './detailNote'
 import { SkeletonPlot } from './skeleton'
-import { canOpenPathsOf, openPathVia, openResourceVia, workspaceOf } from '../services'
 import { makeAttachmentOpener } from '../attachmentSource'
-import { activityOf, activityOfOps, locateStepOf, previewAddressOf, surfaceSeqOf } from '../fileActivity'
-import type { FileEntry, FileOp } from '../fileActivity'
-import { commandsOf, programsOf, tallyOfCommands, viewsOf, surfaceSeqOf as commandSurfaceSeqOf } from '../commands'
-import type { Command } from '../commands'
-import type { ContextSettings } from '../settings'
-import { overviewThresholdOf } from '../settings'
+import { activityOf, activityOfOps, locateStepOf, previewAddressOf, surfaceSeqOf, type FileEntry, type FileOp } from '../fileActivity'
+import { commandsOf, programsOf, tallyOfCommands, viewsOf, surfaceSeqOf as commandSurfaceSeqOf, type Command } from '../commands'
+import { overviewThresholdOf, type ContextSettings } from '../settings'
 import { TIMELINE_METRICS, METRIC_TEXT, metricOfChoice, type TimelineMetric } from '../timelineMetric'
 import type { ViewKit } from '../viewkit'
 import { IconFlatList } from '../primitives'
 import { TimelineIcon } from './timelineIcon'
 import type { AgentHeads } from '../agentHeads'
 import { agentSelfOf, providerModelLabelOf } from '../agentTree'
-import { makeContextBrowser } from './browser'
-import type { CatFocus } from './browser'
+import { makeContextBrowser, type CatFocus } from './browser'
 import { StepPick } from './browserPick'
 import { makeAgentGraph } from './agentGraph'
 import { Donut } from './donut'
 import { makeCurrentComposition } from './currentComposition'
-import { EVENT_FILTERS, eventFilterLabelOf, makeEventList } from './events'
-import type { EventKindFilter } from './events'
-import { makeFileCard } from './fileCard'
-import type { FileFilter } from './fileCard'
+import { EVENT_FILTERS, eventFilterLabelOf, makeEventList, type EventKindFilter } from './events'
+import { makeFileCard, type FileFilter } from './fileCard'
 import { makeCardSkeletons } from './cardSkeletons'
 import { makeCommandPanel } from './commandPanel'
 import { makeToolCallPanel } from './toolCallPanel'
@@ -46,8 +41,7 @@ import { makePluginInfo } from './pluginInfo'
 import { makeRecomCard } from './recomCard'
 import { makeUpgradeGate } from './upgradeGate'
 import { makeRequestDetail } from './requestDetail'
-import { makeStatsContext, makeSubagentCost } from './statsContext'
-import type { StatsEventKind, StatsJump } from './statsContext'
+import { makeStatsContext, makeSubagentCost, type StatsEventKind, type StatsJump } from './statsContext'
 import { makeStatsTiming } from './statsTiming'
 import { makeStatsTokens } from './statsTokens'
 import { makeLegend, makeStackedBar } from './stackedBar'
@@ -59,8 +53,7 @@ import { assembleCached, cachedByData } from './derivedCache'
 import { useLazyMount } from './useLazyMount'
 import { useConversationSurface } from './useConversationSurface'
 import { useContextViewRelay } from './useContextViewRelay'
-import { dnaDeltaMaximaOf, timelineBandsOf } from '../dna'
-import type { TimelineBand } from '../dna'
+import { dnaDeltaMaximaOf, timelineBandsOf, type TimelineBand } from '../dna'
 
 import { openFleetView, subscribeContextFocus, takeContextFocusRequest, useFleetMemberFocus, type ContextFocusRequest } from '../viewFocus'
 import { revealInScrollParent } from '../revealScroll'
@@ -379,15 +372,15 @@ export function makeContextView(
       scroller.scrollTop = viewScroll.get(sessionId) ?? 0
     }, [sessionId, data])
 
-    useLayoutEffect(() => {
-      return () => {
+    useLayoutEffect(() =>
+      () => {
         if (typeof sessionId !== 'string' || sessionId === '') return
         const scroller = scrollerRef.current
         if (scroller === null) return
         viewScroll.set(sessionId, scroller.scrollTop)
         trimRetentionMap(viewScroll, 'viewScroll')
       }
-    }, [sessionId])
+    , [sessionId])
 
     const requests = data.requests
     const events = data.events
@@ -595,12 +588,12 @@ export function makeContextView(
       const seq = surfaceSeqOf(op)
       const step = locateStepOf(requests, seq, op.gone)
       if (step === null) return
-      setNodeFocus({ step, key: 'n' + String(seq), cat: 'tool' })
+      setNodeFocus({ step, key: `n${String(seq)}`, cat: 'tool' })
     }, [requests])
     const revealNodeAt = useCallback((seq: number, gone?: number): void => {
       const step = locateStepOf(requests, seq, gone)
       if (step === null) return
-      setNodeFocus({ step, key: 'n' + String(seq), cat: 'tool' })
+      setNodeFocus({ step, key: `n${String(seq)}`, cat: 'tool' })
       revealBrowserIfOffscreen(rootRef.current)
     }, [requests])
     const locateCommand = useCallback((rec: Command): void => {
@@ -614,18 +607,18 @@ export function makeContextView(
       if (activeReq === null) return
       const next = isResponse && activeIdx + 1 < displayRequests.length ? displayRequests[activeIdx + 1] : null
       const step: number | 'live' = isResponse ? (next !== null ? next.seq : 'live') : activeReq.seq
-      setNodeFocus({ step, key: 'n' + String(node.seq), cat: node.cat })
+      setNodeFocus({ step, key: `n${String(node.seq)}`, cat: node.cat })
       revealBrowserIfOffscreen(rootRef.current)
     }, [activeReq, activeIdx, displayRequests])
 
-    const nodeOfSeq = useMemo(() => {
-      return cachedByData(data, 'nodeOfSeq', () => {
+    const nodeOfSeq = useMemo(() =>
+      cachedByData(data, 'nodeOfSeq', () => {
         const m = new Map<number, SurfaceNode>()
         for (const n of data.nodes) m.set(n.seq, n)
         for (const n of data.archive) m.set(n.seq, n)
         return m
       })
-    }, [data])
+    , [data])
     const canEventFocus = useCallback((ev: ContextEventRecord): boolean => (
       BOUNDARY_EVENT_KINDS.has(ev.kind) ? boundaryIndex(requests, ev.seq) >= 0 : true
     ), [requests])
@@ -652,7 +645,7 @@ export function makeContextView(
       const node = nodeOfSeq.get(ev.seq)
       const step = locateStepOf(requests, ev.seq, node?.gone)
       if (step === null) return
-      setNodeFocus({ step, key: 'n' + String(ev.seq), cat: node?.cat ?? 'inject' })
+      setNodeFocus({ step, key: `n${String(ev.seq)}`, cat: node?.cat ?? 'inject' })
       revealCard(rootRef.current, '.lc-col-browser')
     }, [requests, nodeOfSeq, revealStep])
     const selectStep = useCallback((seq: number | null): void => {
@@ -663,7 +656,7 @@ export function makeContextView(
     const markerOf = (req: RequestRecord): ContextEventRecord | undefined => {
       const i = displayRequests.indexOf(req)
       /* v8 ignore next 1 */
-      return i >= 0 ? markers[i] : undefined
+      return markers[i]
     }
 
     const spansReserved = source.detailState !== 'legacy' && source.detailState !== 'failed' && data.spans === undefined
@@ -719,7 +712,7 @@ export function makeContextView(
           <span className="lc-gran lc-timeline-mods" role="group">
             <button
               type="button"
-              className={'lc-gran-btn' + (dna ? ' lc-gran-on' : '')}
+              className={`lc-gran-btn${dna ? ' lc-gran-on' : ''}`}
               aria-pressed={dna}
               title={t('timeline.dnaTip')}
               onClick={() => {
@@ -730,7 +723,7 @@ export function makeContextView(
             >{t('timeline.dna')}</button>
             <button
               type="button"
-              className={'lc-gran-btn' + (adaptive ? ' lc-gran-on' : '')}
+              className={`lc-gran-btn${adaptive ? ' lc-gran-on' : ''}`}
               aria-pressed={adaptive}
               title={t('timeline.adaptiveHint')}
               onClick={() => {
@@ -741,7 +734,7 @@ export function makeContextView(
             >{t('timeline.adaptive')}</button>
             <button
               type="button"
-              className={'lc-gran-btn' + (overview ? ' lc-gran-on' : '')}
+              className={`lc-gran-btn${overview ? ' lc-gran-on' : ''}`}
               aria-pressed={overview}
               title={t('timeline.overviewTip')}
               onClick={() => {
@@ -765,24 +758,24 @@ export function makeContextView(
           <div className="lc-timeline-ctl">
             <div className="lc-gran">
               <button
-                className={'lc-gran-btn' + (granularity === 'step' ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${granularity === 'step' ? ' lc-gran-on' : ''}`}
                 aria-pressed={granularity === 'step'}
                 onClick={() => { setGranularity('step') }}
               >{t('gran.step')}</button>
               <button
-                className={'lc-gran-btn' + (granularity === 'turn' ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${granularity === 'turn' ? ' lc-gran-on' : ''}`}
                 aria-pressed={granularity === 'turn'}
                 onClick={() => { setGranularity('turn') }}
               >{t('gran.turn')}</button>
             </div>
             <div className="lc-gran" title={t('gran.modeHint')}>
               <button
-                className={'lc-gran-btn' + (timelineMode === 'total' ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${timelineMode === 'total' ? ' lc-gran-on' : ''}`}
                 aria-pressed={timelineMode === 'total'}
                 onClick={() => { switchTimelineMode('total') }}
               >{t('gran.total')}</button>
               <button
-                className={'lc-gran-btn' + (timelineMode === 'delta' ? ' lc-gran-on' : '')}
+                className={`lc-gran-btn${timelineMode === 'delta' ? ' lc-gran-on' : ''}`}
                 aria-pressed={timelineMode === 'delta'}
                 onClick={() => { switchTimelineMode('delta') }}
               >{t('gran.delta')}</button>
@@ -931,7 +924,7 @@ export function makeContextView(
                       <button
                         key={k}
                         data-kind={k}
-                        className={'lc-gran-btn lc-kind-' + k + (active ? ' lc-gran-on' : '')}
+                        className={`lc-gran-btn lc-kind-${k}${active ? ' lc-gran-on' : ''}`}
                         aria-pressed={active}
                         onClick={() => { setKindFilter(k) }}
                       >
@@ -973,12 +966,10 @@ export function makeContextView(
         <div className="lc-cols" ref={toolCallsRef}>
           {toolCallsMounted ? (
             <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests}
-              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined}
-              onLocate={revealNodeAt}
+              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined} onLocate={revealNodeAt}
               state={source.detailState} onRetry={source.retryDetail} />
           ) : <Skeletons.Tools />}
         </div>
-
         {inSidebar ? (
           <AgentGraph
             sessionId={typeof sessionId === 'string' ? sessionId : undefined}

@@ -217,13 +217,8 @@ describe('useRichFind', () => {
 
   function FindHarness(props: { text: string; mode?: RichMode }) {
     const find = useRichFind(props.text, props.mode ?? 'raw')
-    return h('div', {},
-      find.button,
-      find.bar,
-      h('div', { key: find.bodyKey, ref: find.bodyRef },
-        h(RichText, { text: props.text, mode: props.mode ?? 'raw' })))
+    return h('div', {}, find.button, find.bar, h('div', { key: find.bodyKey, ref: find.bodyRef }, h(RichText, { text: props.text, mode: props.mode ?? 'raw' })))
   }
-
 
   async function openFind(container: HTMLElement): Promise<HTMLInputElement> {
     await click(query(container, '.lc-find-btn'))
@@ -341,13 +336,10 @@ describe('useRichFind', () => {
 
   test('a match spanning two text nodes is marked across both, and the restore rebuilds them', async () => {
     vi.useFakeTimers()
-    const Body = () => h('div', {},
-      h('span', { style: { color: 'red' } }, 'alpha '),
-      h('span', {}, 'beta gamma'))
+    const Body = () => h('div', {}, h('span', { style: { color: 'red' } }, 'alpha '), h('span', {}, 'beta gamma'))
     function SplitHarness() {
       const find = useRichFind('alpha beta gamma', 'raw')
-      return h('div', {}, find.button, find.bar,
-        h('div', { key: find.bodyKey, ref: find.bodyRef, className: 'split-body' }, h(Body, {})))
+      return h('div', {}, find.button, find.bar, h('div', { key: find.bodyKey, ref: find.bodyRef, className: 'split-body' }, h(Body, {})))
     }
     const m = await mount(h(SplitHarness, {}))
     const input = await openFind(m.container)
@@ -753,10 +745,7 @@ describe('EventList', () => {
 
   test('a clipped named settlement keeps the summary tooltip', async () => {
     const m = await mount(h(EventList, {
-      events: [ev({
-        seq: 1, kind: 'inject', form: 'notice', name: 'subagent-settled',
-        detail: 'summary', agent: 'explorer',
-      })],
+      events: [ev({ seq: 1, kind: 'inject', form: 'notice', name: 'subagent-settled', detail: 'summary', agent: 'explorer' })],
     }))
     const label = query(m.container, '.lc-event-label')
     Object.defineProperty(label, 'scrollWidth', { value: 100, configurable: true })

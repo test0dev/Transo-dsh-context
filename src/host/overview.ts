@@ -185,11 +185,7 @@ interface FeedView {
 function valueOf(parsed: ParsedRequest, revision: string, cost: CostSource, data: FeedView): OverviewValue {
   const pricingReady = cost.ready()
   if (parsed.part === 'summary') {
-    return {
-      revision,
-      pricingReady,
-      summary: summaryOf(data.allRows, data.rows, data.filters, cost, data.coverage),
-    }
+    return { revision, pricingReady, summary: summaryOf(data.allRows, data.rows, data.filters, cost, data.coverage) }
   }
   if (parsed.part === 'days') {
     return { revision, pricingReady, days: daysOf(data.allRows, data.filters.coverage, cost), today: dayKeyOf(data.now) }
@@ -306,7 +302,7 @@ export function watchOverviewRoute(
   }
   const withMaterializeLock = <T>(task: () => Promise<T>): Promise<T> => {
     const run = materializeTail.then(task, task)
-    materializeTail = run.then(() => undefined, () => undefined)
+    materializeTail = run.then(() => {}, () => {})
     return run
   }
   ctx.effect(() => dispose)
@@ -433,6 +429,7 @@ export function watchOverviewRoute(
         const waitForBackfill = (): void => {
           const coverage = backfill.coverage()
           if (disposed) return
+          // oxlint-disable-next-line sonarjs/no-collapsible-if -- v8 ignore directive must stay between the two ifs
           if (coverage.running || !coverage.complete) {
             /* v8 ignore next 1 */
             if (Date.now() - startedAt < CAPTURE_MAX_WAIT_MS) {
@@ -591,9 +588,7 @@ export function watchOverviewRoute(
       }
     },
   })
-  return Object.assign(dispose, {
-    warm: (): Promise<void> => warmHandler?.() ?? Promise.resolve(),
-  })
+  return Object.assign(dispose, { warm: (): Promise<void> => warmHandler?.() ?? Promise.resolve() })
 }
 
 function requestKeyOf(parsed: ParsedRequest, timeKey: string): string {

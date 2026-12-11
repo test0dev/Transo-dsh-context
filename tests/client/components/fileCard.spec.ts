@@ -41,10 +41,7 @@ function richActivity(over: Partial<FileActivity> = {}): FileActivity {
       entry('/shots/ui.png', { form: 'image', reads: 1, ops: [fileOp(9, 'read', 'read_image')] }),
       entry('/src/', { form: 'dir', searches: 1, ops: [fileOp(6, 'search', 'grep', { detail: 'needle' })] }),
       entry('solo.md', { writes: 1, added: 5, ops: [fileOp(8, 'write', 'write', { added: 5, time: undefined })] }),
-      entry('/var/many.log', {
-        reads: 9,
-        ops: Array.from({ length: 9 }, (_, i) => fileOp(28 - i, 'read', 'read')),
-      }),
+      entry('/var/many.log', { reads: 9, ops: Array.from({ length: 9 }, (_, i) => fileOp(28 - i, 'read', 'read')) }),
     ],
     totals: {
       read: { files: 3, ops: 12 },
@@ -76,7 +73,7 @@ async function typeSearch(container: ParentNode, value: string): Promise<void> {
 
 describe('FileCard — empty state', () => {
   test('no file ops keeps the controls so the card measures the same as a populated one', async () => {
-    const m = await mount(h(FileCard, { activity: richActivity({ entries: [] }), }))
+    const m = await mount(h(FileCard, { activity: richActivity({ entries: [] }) }))
     assert.ok(text(m.container).includes('No file reads, writes, or searches'))
     assert.equal(queryAll(m.container, '.lc-card-title .lc-fa-chips').length, 1)
     assert.equal(queryAll(m.container, '.lc-fa-ctl').length, 1)
@@ -103,7 +100,7 @@ describe('FileCard — header, rows, and filters', () => {
     assert.ok(text(meta).includes('5 files'))
     assert.ok(text(meta).includes('+7'))
     assert.ok(text(meta).includes('−3'))
-    assert.ok(query(meta, '.lc-fa-meta-tip').textContent?.includes('estimated') === true)
+    assert.ok(query(meta, '.lc-fa-meta-tip').textContent?.includes('estimated'))
 
     const rows = queryAll(m.container, '.lc-fa-row')
     assert.equal(rows.length, 5)
@@ -294,7 +291,8 @@ describe('FileCard — header, rows, and filters', () => {
     }))
     await click(queryAll(names.container, '.lc-fa-sort .lc-gran-btn')[4])
     assert.deepEqual(queryAll(names.container, '.lc-fa-row').map(r => r.title),
-      ['/a/x.ts', '/b/x.ts', '/d/x.ts', 'C:\\repo\\x.ts', '/a/z.ts'], 'the last segment leads, ties break on the full path')
+      ['/a/x.ts', '/b/x.ts', '/d/x.ts', 'C:\\repo\\x.ts', '/a/z.ts'],
+'the last segment leads, ties break on the full path')
     await names.unmount()
 
     const churn = await mount(h(FileCard, {
@@ -339,7 +337,7 @@ describe('FileCard — header, rows, and filters', () => {
 describe('FileCard — expansion and locate', () => {
   test('a row click expands its op log; an op click locates it; re-click collapses; stamps ride the right edge', async () => {
     const located: number[] = []
-    const m = await mount(h(FileCard, { activity: richActivity(), onLocate: op => { located.push(op.seq) }, }))
+    const m = await mount(h(FileCard, { activity: richActivity(), onLocate: op => { located.push(op.seq) } }))
     const row = rowByTitle(m.container, '/src/a.ts')
     await click(row)
     const ops = queryAll(m.container, '.lc-fa-op')
@@ -357,15 +355,15 @@ describe('FileCard — expansion and locate', () => {
     assert.equal(queryAll(m.container, '.lc-fa-ops').length, 0)
     await m.unmount()
 
-    const stamped = await mount(h(FileCard, { activity: richActivity(), stampOf: seq => (seq === 7 ? { turn: 2, step: 1 } : seq === 3 ? { turn: 3, step: 4 } : null), }))
+    const stamped = await mount(h(FileCard, { activity: richActivity(), stampOf: seq => (seq === 7 ? { turn: 2, step: 1 } : seq === 3 ? { turn: 3, step: 4 } : null) }))
     await click(rowByTitle(stamped.container, '/src/a.ts'))
     const stampedOps = queryAll(stamped.container, '.lc-fa-op')
     for (const op of stampedOps) assert.equal(op.lastElementChild, query(op, '.lc-fa-op-meta'), 'values and stamp ride the right edge')
-    assert.ok(text(stampedOps[0]!).includes('T2 S1'))
-    assert.ok(text(stampedOps[0]!).includes(':'), 'the stamp prefixes, never replaces, the time')
-    assert.equal(query(stampedOps[0]!, '.lc-fa-op-time').getAttribute('title'), 'First carried by the Turn 2 · Step 1 request')
-    assert.equal(query(stampedOps[3]!, '.lc-fa-op-time').textContent, 'T3 S4')
-    const unstamped = stampedOps[1]!
+    assert.ok(text(stampedOps[0]).includes('T2 S1'))
+    assert.ok(text(stampedOps[0]).includes(':'), 'the stamp prefixes, never replaces, the time')
+    assert.equal(query(stampedOps[0], '.lc-fa-op-time').getAttribute('title'), 'First carried by the Turn 2 · Step 1 request')
+    assert.equal(query(stampedOps[3], '.lc-fa-op-time').textContent, 'T3 S4')
+    const unstamped = stampedOps[1]
     assert.ok(!text(unstamped).includes('T2 S1'))
     assert.equal(query(unstamped, '.lc-fa-op-time').getAttribute('title'), null)
     assert.ok(query(unstamped, '.lc-fa-op-meta .lc-fa-delta') !== null)
@@ -606,7 +604,7 @@ describe('FileCard — workspace display and system open', () => {
     assert.equal(queryAll(m1.container, '.lc-fa-file').length, 0)
     await m1.unmount()
     const opened: string[] = []
-    const m2 = await mount(h(FileCard, { activity: workspaceActivity(), onOpen: p => { opened.push(p) }, }))
+    const m2 = await mount(h(FileCard, { activity: workspaceActivity(), onOpen: p => { opened.push(p) } }))
     assert.equal(queryAll(m2.container, '.lc-fa-file').length, 2)
     await click(baseOf(rowOf(m2.container, 'rel/b.md')))
     assert.deepEqual(opened, [])
@@ -627,7 +625,7 @@ describe('FileCard — workspace display and system open', () => {
     const opened: string[] = []
     const dirActivity = workspaceActivity()
     dirActivity.entries.push(entry('/repo/src/', { form: 'dir', searches: 1, ops: [fileOp(0, 'search', 'grep')] }))
-    const m = await mount(h(FileCard, { activity: dirActivity, workspace: '/repo', onPreview: e => { previewed.push(e); return true }, onOpen: p => { opened.push(p) }, }))
+    const m = await mount(h(FileCard, { activity: dirActivity, workspace: '/repo', onPreview: e => { previewed.push(e); return true }, onOpen: p => { opened.push(p) } }))
     assert.equal(baseOf(rowOf(m.container, 'needle')).className.includes('lc-fa-file'), false)
     const a = baseOf(rowOf(m.container, '/repo/src/a.ts'))
     assert.equal(a.getAttribute('title'), 'Preview in the sidebar')
@@ -635,7 +633,7 @@ describe('FileCard — workspace display and system open', () => {
     assert.deepEqual(previewed.map(e => e.path), ['/repo/src/a.ts'])
     assert.equal(opened.length, 0)
     await m.unmount()
-    const m2 = await mount(h(FileCard, { activity: workspaceActivity(), workspace: '/repo', onPreview: () => false, onOpen: p => { opened.push(p) }, }))
+    const m2 = await mount(h(FileCard, { activity: workspaceActivity(), workspace: '/repo', onPreview: () => false, onOpen: p => { opened.push(p) } }))
     await click(baseOf(rowOf(m2.container, '/repo/src/a.ts')))
     assert.deepEqual(opened, ['/repo/src/a.ts'])
     await m2.unmount()
@@ -645,13 +643,13 @@ describe('FileCard — workspace display and system open', () => {
 
 describe('FileCard — the split generation detail states', () => {
   test('a pending detail read shows the loading note; a failed one arms its retry, or keeps the plain empty claim without one', async () => {
-    const m = await mount(h(FileCard, { activity: richActivity({ entries: [] }), state: 'loading', onRetry: () => {}, }))
+    const m = await mount(h(FileCard, { activity: richActivity({ entries: [] }), state: 'loading', onRetry: () => {} }))
     assert.ok(query(m.container, '.lc-loading-lane') !== null, 'a pending read paints the loading lane')
     assert.ok(!text(m.container).includes('No file reads'))
     await m.unmount()
 
     let retries = 0
-    const failed = await mount(h(FileCard, { activity: richActivity({ entries: [] }), state: 'failed', onRetry: () => { retries++ }, }))
+    const failed = await mount(h(FileCard, { activity: richActivity({ entries: [] }), state: 'failed', onRetry: () => { retries++ } }))
     await click(query(failed.container, '.lc-br-retry'))
     assert.equal(retries, 1)
     await failed.unmount()
@@ -758,7 +756,7 @@ describe('FileCard row windowing', () => {
     ControlledResizeObserver.reset()
     try {
       const m = await mount(h(FileCard, props))
-      const list = query<HTMLElement>(m.container, '.lc-fa-list')
+      const list = query(m.container, '.lc-fa-list')
       assert.equal(list.clientHeight, LIST_HEIGHT)
       const initial = queryAll(m.container, '.lc-fa-slot').length
       assert.ok(initial < 60, `bounded first paint (${initial})`)
@@ -766,19 +764,19 @@ describe('FileCard row windowing', () => {
       await measureRows()
       const afterMeasure = queryAll(m.container, '.lc-fa-slot').length
       assert.ok(afterMeasure < 60, `bounded after measuring (${afterMeasure})`)
-      const headPads = queryAll<HTMLElement>(m.container, '.lc-row-pad')
+      const headPads = queryAll(m.container, '.lc-row-pad')
       assert.equal(headPads.length, 1, 'the first window keeps only a bottom pad')
       assert.ok(Number.parseFloat(headPads[0].style.height) > 0)
       list.scrollTop = 900
       await act(async () => { list.dispatchEvent(new Event('scroll')) })
       await settle(20)
-      const titles = queryAll<HTMLElement>(m.container, '.lc-fa-row').map(row => row.title)
+      const titles = queryAll(m.container, '.lc-fa-row').map(row => row.title)
       assert.ok(titles.length < 60, 'scrolled window stays bounded')
       assert.equal(titles[0], '/src/file-015.ts', 'the measured window starts at the row reaching the viewport top')
       assert.equal(titles.at(-1), '/src/file-040.ts', 'the window ends at the row covering the viewport bottom plus overscan')
       assert.equal(titles.length, new Set(titles).size)
       assert.equal(titles.length, 26)
-      const [topPad, bottomPad] = queryAll<HTMLElement>(m.container, '.lc-row-pad')
+      const [topPad, bottomPad] = queryAll(m.container, '.lc-row-pad')
       assert.equal(topPad.style.height, '645px')
       assert.equal(bottomPad.style.height, '570px')
       await fireScroll(list)
@@ -801,7 +799,7 @@ describe('FileCard row windowing', () => {
       }
       assert.ok(queryAll(m.container, '.lc-fa-slot').length < 60, 'mixed heights stay windowed')
       assert.ok(queryAll(m.container, '.lc-row-pad').length <= 2)
-      const heights = queryAll<HTMLElement>(m.container, '.lc-row-pad').map(pad => pad.style.height)
+      const heights = queryAll(m.container, '.lc-row-pad').map(pad => pad.style.height)
       assert.ok(heights.every(height => Number.parseFloat(height) > 0))
       await m.unmount()
     } finally {
@@ -815,19 +813,19 @@ describe('FileCard row windowing', () => {
     try {
       const m = await mount(h(FileCard, props))
       await measureRows()
-      const toggle = query<HTMLElement>(m.container, '.lc-fa-toggle')
+      const toggle = query(m.container, '.lc-fa-toggle')
       assert.equal(toggle.getAttribute('aria-expanded'), 'false')
       assert.ok((toggle.getAttribute('aria-label') ?? '').length > 0)
       await act(async () => { toggle.click() })
       assert.ok(query(m.container, '.lc-fa-ops') !== null, 'the row expands')
-      assert.equal(query<HTMLElement>(m.container, '.lc-fa-toggle').getAttribute('aria-expanded'), 'true')
+      assert.equal(query(m.container, '.lc-fa-toggle').getAttribute('aria-expanded'), 'true')
       assert.ok(queryAll(m.container, '.lc-fa-slot').length < 60, 'the expanded row keeps the list windowed')
       const observer = ControlledResizeObserver.rowObserver(target => target.classList.contains('lc-fa-slot'))
       const expanded = observer.targets.find(target => (target as HTMLElement).querySelector('.lc-fa-ops') !== null)
       assert.ok(expanded !== undefined, 'the expanded slot is observed')
       await act(async () => { observer.settle(240, expanded) })
       assert.ok(queryAll(m.container, '.lc-fa-slot').length < 60, 'a tall expanded row does not expand the window')
-      await act(async () => { query<HTMLElement>(m.container, '.lc-fa-toggle').click() })
+      await act(async () => { query(m.container, '.lc-fa-toggle').click() })
       assert.ok(queryAll(m.container, '.lc-fa-slot').length < 60, 'closing keeps the window')
       await m.unmount()
     } finally {
@@ -852,7 +850,7 @@ describe('FileCard row windowing', () => {
     }
     const m = await mount(h(FileCard, { activity: bare, state: 'ready' as const }))
     try {
-      const latest = queryAll<HTMLElement>(m.container, '.lc-fa-sort .lc-gran-btn')
+      const latest = queryAll(m.container, '.lc-fa-sort .lc-gran-btn')
         .find(button => text(button) === kit.t('files.sort.latest'))
       assert.ok(latest !== undefined)
       await click(latest)
@@ -883,14 +881,14 @@ describe('FileCard row windowing', () => {
     try {
       const m = await mount(h(FileCard, { ...props, onPreview: (e) => { previewed.push(e.path); return true } }))
       await measureRows()
-      const roving = queryAll<HTMLElement>(m.container, '.lc-fa-toggle').filter(toggle => toggle.tabIndex === 0)
+      const roving = queryAll(m.container, '.lc-fa-toggle').filter(toggle => toggle.tabIndex === 0)
       assert.equal(roving.length, 1, 'one tab stop for the row enumeration')
       await act(async () => {
         roving[0].focus()
         roving[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
       })
       await until(() => activeRowTitle() === '/src/file-059.ts', 'End reaches and focuses the oldest row')
-      const tabStops = queryAll<HTMLElement>(m.container, '.lc-fa-toggle').filter(toggle => toggle.tabIndex === 0)
+      const tabStops = queryAll(m.container, '.lc-fa-toggle').filter(toggle => toggle.tabIndex === 0)
       assert.equal(tabStops.length, 1, 'a single tab stop follows the active row')
       await act(async () => {
         document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
@@ -901,7 +899,7 @@ describe('FileCard row windowing', () => {
         document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
       })
       await until(() => activeRowTitle() === '/src/file-001.ts', 'ArrowDown moves one row')
-      const action = query<HTMLElement>(m.container, '.lc-fa-file')
+      const action = query(m.container, '.lc-fa-file')
       assert.equal(action.tagName, 'BUTTON')
       assert.ok((action.getAttribute('aria-label') ?? '').length > 0, 'the file action has a label')
       await act(async () => { action.click() })

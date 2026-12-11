@@ -6,7 +6,6 @@ import { makeContextView } from '../../../src/client/components/contextView'
 import { makeAgentHeads } from '../../../src/client/agentHeads'
 import { resetTimelineDetailStores } from '../../../src/client/timelineSource'
 import { createContextSettings } from '../../../src/client/settings'
-import type { UseChatLike } from '../../../src/client/services'
 import type { ContextEventRecord, ContextTimeline, RequestRecord, SurfaceNode, TimelineCounts } from '../../../src/shared/types'
 import { TestClientCtx, asClientCtx } from '../helpers/harness'
 import { makeKit, mount, query, queryAll, text } from '../helpers/kit'
@@ -60,8 +59,8 @@ export function timeline(over: Record<string, unknown> = {}): ContextTimeline {
     archive: [],
     ...over,
   } as ContextTimeline
-  if (view.counts === undefined) view.counts = countsOf(view.requests, view.events)
-  if (view.toolTally === undefined) view.toolTally = tallyOf(view.nodes)
+  view.counts ??= countsOf(view.requests, view.events)
+  view.toolTally ??= tallyOf(view.nodes)
   return view
 }
 
@@ -181,8 +180,7 @@ export async function mountRich(sessionId: string) {
       contextHeaders: { headers: [{ seq: 1, time: T0, system: 'SYS', tools: [{ name: 'bash', tokens: 12, description: 'run' }] }] },
     }),
     useChat: (sel =>
-        sel({
-          legacy: { nodes: [] } })) as UseChatLike,
+        sel({ legacy: { nodes: [] } })),
   }))
   return m
 }

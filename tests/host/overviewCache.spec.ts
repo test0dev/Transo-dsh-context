@@ -90,9 +90,7 @@ function sessionOf(id: string, options: { signature?: string; activity?: HostSes
 
 function withMaterialization(session: HostSession): HostSession {
   const timeline = session.timeline
-  const current = timeline?.current ?? {
-    system: 0, tools: 0, user: 0, inject: 0, skill: 0, assistant: 0, tool: 0, total: 0,
-  }
+  const current = timeline?.current ?? { system: 0, tools: 0, user: 0, inject: 0, skill: 0, assistant: 0, tool: 0, total: 0 }
   return {
     ...session,
     materialization: {
@@ -109,13 +107,7 @@ function withMaterialization(session: HostSession): HostSession {
         contextTimeline: {
           ok: true,
           current,
-          counts: {
-            turns: timeline?.turns ?? 0,
-            steps: timeline?.steps ?? 0,
-            injects: 0,
-            compactions: 0,
-            prunes: 0,
-          },
+          counts: { turns: timeline?.turns ?? 0, steps: timeline?.steps ?? 0, injects: 0, compactions: 0, prunes: 0 },
           ...(timeline?.contextWindow === undefined ? {} : { contextWindow: timeline.contextWindow }),
           ...(timeline?.maxOutputTokens === undefined ? {} : { maxOutputTokens: timeline.maxOutputTokens }),
           ...(timeline?.model === undefined ? {} : { model: timeline.model }),
@@ -427,7 +419,7 @@ describe('overviewCache', () => {
 
   test('flush serializes active and pending batches and dispose drains accepted records', async () => {
     const fs = fakeFs()
-    const writeFile = fs.writeFile
+    const writeFile = Reflect.get(fs, 'writeFile')
     let release!: () => void
     let entered!: () => void
     const waiting = new Promise<void>((resolve) => { entered = resolve })
@@ -466,10 +458,10 @@ describe('overviewCache', () => {
     assert.equal(await cache.save([{ session: cyclic, identity: null }]), false)
     assert.equal(await cache.save([savedRecord('valid')]), true)
     await cache.flush()
-    const loaded = await cache.load(new Set(['valid'], ), new Map([['valid', null]]))
+    const loaded = await cache.load(new Set(['valid'] ), new Map([['valid', null]]))
     assert.deepEqual([...loaded.rebuild], ['valid'])
     assert.equal(await cache.save([{ session: cyclic, identity: null }]), false)
-    cache.dispose()
+    void cache.dispose()
   })
 
   test('write failures stay best-effort and clean temporary files', async () => {
@@ -485,14 +477,14 @@ describe('overviewCache', () => {
       await cache.flush()
       assert.equal(fs.files.has(shardPath(PATH, 'a')), false, label)
       if (label !== 'mkdir') assert.equal(fs.counts.deletes, 1)
-      cache.dispose()
+      void cache.dispose()
     }
     const withoutRm = fakeFs()
     delete withoutRm.rm
     const cache = createOverviewCache({ path: PATH, fs: withoutRm })
     await cache.save([savedRecord('a')])
     await cache.flush()
-    cache.dispose()
+    void cache.dispose()
   })
 
   test('failed shard writes retain accepted overlays and recover on a later flush', async () => {
@@ -523,7 +515,7 @@ describe('overviewCache', () => {
       await cache.save([{ session: sessionOf('a'), identity: null }])
       await cache.flush()
       assert.equal((await cache.load(new Set(['a']))).sessions.size, 0)
-      cache.dispose()
+      void cache.dispose()
       const { stat, writeFile } = await import('node:fs/promises')
       const logPath = join(root, 'log.jsonl')
       await writeFile(logPath, 'first line')
@@ -537,13 +529,13 @@ describe('overviewCache', () => {
       const changed = await warm.load(new Set(['b']))
       assert.deepEqual([...changed.rebuild], ['b'])
       assert.ok((changed.identities.get('b')?.sizeBytes ?? 0) > identity.sizeBytes)
-      warm.dispose()
+      void warm.dispose()
       const target = join(root, 'occupied')
       await mkdir(target, { recursive: true })
       const failing = createOverviewCache({ path: target })
       await failing.save([{ session: sessionOf('b'), identity: null }])
       await failing.flush()
-      failing.dispose()
+      void failing.dispose()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -594,7 +586,7 @@ describe('overviewCache', () => {
     await cache.flush()
     const loaded = await cache.load(new Set(['a', 'b']))
     assert.equal(loaded.sessions.get('b')?.title, 'Session b')
-    cache.dispose()
+    void cache.dispose()
   })
 
   test('pending records are readable before debounce and stay scoped to requested ids', async () => {
@@ -613,7 +605,7 @@ describe('overviewCache', () => {
     delete withoutMaterialization.materialization
     assert.equal(await cache.save([{ session: withoutMaterialization, identity: null }]), true)
     const defaults = createOverviewCache()
-    defaults.dispose()
-    cache.dispose()
+    void defaults.dispose()
+    void cache.dispose()
   })
 })

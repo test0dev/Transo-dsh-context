@@ -16,10 +16,7 @@ describe('ContextBrowser message categories', () => {
       { type: 'image', attachment: { attachmentId: 'a2' } },
       { type: 'text', text: 'with images' },
     ] },
-    { kind: 'user', seq: 2, content: [
-      { type: 'text', text: 'one pic' },
-      { kind: 'image', attachment: { attachmentId: 'a3' } },
-    ] },
+    { kind: 'user', seq: 2, content: [ { type: 'text', text: 'one pic' }, { kind: 'image', attachment: { attachmentId: 'a3' } } ] },
     { kind: 'user', seq: 5 },
     { kind: 'assistant', seq: 68, blocks: [
       { kind: 'text', text: 'final answer' },
@@ -28,10 +25,7 @@ describe('ContextBrowser message categories', () => {
       { kind: 'tool-call', name: 'broken', argsRaw: 'not json' },
       { type: 'tool-call', arguments: '{"file_path":"x.ts"}' },
       { kind: 'tool-call', name: 'noargs' },
-      { type: 'tool-result', content: [
-        { type: 'text', text: 'inner result' },
-        { type: 'image', attachment: { attachmentId: 'b1' } },
-      ] },
+      { type: 'tool-result', content: [ { type: 'text', text: 'inner result' }, { type: 'image', attachment: { attachmentId: 'b1' } } ] },
       { type: 'tool-result', content: 'not-an-array' },
       { kind: 'image', attachment: { attachmentId: 'b2', name: 'pic.png', bytes: 4096, width: 640, height: 480 } },
       { type: 'mystery', foo: 1 },
@@ -79,7 +73,7 @@ describe('ContextBrowser message categories', () => {
 
   const loadImage: ImageLoader = async (att) => {
     if (att.attachmentId === 'a3' || att.attachmentId === 'b1') throw new Error('denied')
-    return 'blob:' + att.attachmentId
+    return `blob:${att.attachmentId}`
   }
 
   const mountBrowser = async (over: Partial<ContextBrowserProps> = {}) =>
@@ -248,10 +242,7 @@ describe('ContextBrowser message categories', () => {
       ],
     })
     const blankTextConvNodes: ConversationNodeLike[] = [
-      { kind: 'assistant', seq: 2, blocks: [
-        { kind: 'text', text: '\n\n' },
-        { kind: 'tool-call', name: 'bash', argsRaw: '{}' },
-      ] },
+      { kind: 'assistant', seq: 2, blocks: [ { kind: 'text', text: '\n\n' }, { kind: 'tool-call', name: 'bash', argsRaw: '{}' } ] },
       { kind: 'assistant', seq: 3, blocks: [{ kind: 'text', text: 'real reply' }] },
     ]
     const m = await mount(h(Browser, props({ data, convNodes: blankTextConvNodes })))
@@ -810,12 +801,12 @@ describe('ContextBrowser tool schemas', () => {
     assert.equal(chips.length, 3, 'only attributed tools chip')
     assert.ok(text(chips[0]).includes('@deepseek-ai/dsh-tool-fs'))
     assert.ok(text(chips[1]).includes('mcp:github'))
-    assert.ok((chips[0] as HTMLElement).title.includes('The registering plugin of this tool'), 'the chip carries the i18n tooltip')
+    assert.ok((chips[0]).title.includes('The registering plugin of this tool'), 'the chip carries the i18n tooltip')
     assert.ok(!text(rows[2]).includes('@'), 'unattributed tools stay untagged')
     assert.equal(chips[2].textContent, 'Unknown plugin')
-    assert.ok((chips[2] as HTMLElement).title.includes('registered before the context plugin loaded'), 'unknown chips explain the boot gap')
+    assert.ok((chips[2]).title.includes('registered before the context plugin loaded'), 'unknown chips explain the boot gap')
     assert.equal(text(query(rows[0], '.lc-br-preview')), 'write', 'tool name leads')
-    const chip = chips[0] as HTMLElement
+    const chip = chips[0]
     assert.equal(chip.previousElementSibling, query(rows[0], '.lc-br-preview'), 'plugin chip sits right after the tool name')
     assert.ok(chip.parentElement!.classList.contains('lc-br-elem-row'), 'plugin chip is a single frame, a direct row child')
     assert.equal(queryAll(chip, '.lc-br-tag').length, 0, 'no nested tag wrapper')
@@ -824,11 +815,7 @@ describe('ContextBrowser tool schemas', () => {
   })
 
   test('a single-tool category opens its schema row with the category; multi stays collapsed', async () => {
-    const lone: ContextHeaders = {
-      headers: [{ seq: 1, time: 1, systemTokens: 3, tools: [
-        { name: 'only', tokens: 5 },
-      ] }],
-    }
+    const lone: ContextHeaders = { headers: [{ seq: 1, time: 1, systemTokens: 3, tools: [ { name: 'only', tokens: 5 } ] }] }
     const loneContent: HeaderEpochContent = {
       system: 'SYS',
       tools: [{ name: 'only', schema: { type: 'object', properties: { x: { type: 'string' } } } }],

@@ -5,8 +5,7 @@ import { resolveBounds } from '../../src/host/config'
 import type { TimelineState } from '../../src/host/fold'
 import { buildTimelineDetail } from '../../src/host/foldWire'
 import type { TimelineEvent } from '../../src/host/foldState'
-import { connectionOf, fakeCtx, postJson } from './helpers/ctx'
-import type { FakeCtx, FakeRoute } from './helpers/ctx'
+import { connectionOf, fakeCtx, postJson, type FakeCtx, type FakeRoute } from './helpers/ctx'
 import { assistantMessage, header, manyEvents, userMessage } from './helpers/events'
 import { driveTimeline } from './helpers/projection'
 
@@ -23,10 +22,7 @@ interface CtxSpec {
 
 function ctxOf(spec: CtxSpec): FakeCtx {
   const { stateOf, logger, ...services } = spec
-  return fakeCtx(services, {
-    ...(logger === undefined ? {} : { logger }),
-    sessionProjections: { stateOf: stateOf ?? (() => undefined) },
-  })
+  return fakeCtx(services, { ...(logger === undefined ? {} : { logger }), sessionProjections: { stateOf: stateOf ?? (() => {}) } })
 }
 
 const call = (captured: FakeRoute, body: unknown): Promise<Record<string, unknown>> => postJson(captured, DETAIL_ROUTE, body)
@@ -60,10 +56,7 @@ describe('watchDetailChannel gating', () => {
   })
 
   test('the gate opens on registration and closes on unload', () => {
-    const fake = ctxOf({
-      connection: connectionOf(),
-      sessions: sessionsWith(okSession()),
-    })
+    const fake = ctxOf({ connection: connectionOf(), sessions: sessionsWith(okSession()) })
     const gate = watchDetailChannel(fake.ctx, BOUNDS)
     assert.equal(gate.live, true)
     assert.equal(fake.captured.path, '/api/dsh-context/detail')
@@ -124,7 +117,7 @@ describe('the detail route', () => {
     const { ctx, captured } = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: {
         observeSession: (id: string, opts: unknown) => {
           observedOptions = opts
@@ -151,7 +144,7 @@ describe('the detail route', () => {
     const bare = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: { observeSession: () => Promise.resolve({ events: [events[1]] }) },
     })
     watchDetailChannel(bare.ctx, BOUNDS)
@@ -171,9 +164,7 @@ describe('the detail route', () => {
     const rejecting = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      sessionQuery: {
-        observeSession: () => Promise.reject(new Error('persistence down')),
-      },
+      sessionQuery: { observeSession: () => Promise.reject(new Error('persistence down')) },
     })
     watchDetailChannel(rejecting.ctx, BOUNDS)
     const result = await call(rejecting.captured, { sessionId: 'cold' }) as { ok: boolean; error: { code: string; message: string } }
@@ -187,7 +178,7 @@ describe('the detail route', () => {
     const { ctx, captured } = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: {
         observeSession: () => {
           observed++
@@ -208,9 +199,7 @@ describe('the detail route', () => {
 
     const { state } = driveTimeline([userMessage(1, [{ type: 'text', text: 'hi' }], { kind: 'user' })])
     const live = liveCtx(state, [])
-    watchDetailChannel(live.ctx, BOUNDS, {
-      admit: <T>(_read: () => Promise<T>): Promise<T | undefined> => Promise.resolve(undefined),
-    })
+    watchDetailChannel(live.ctx, BOUNDS, { admit: <T>(_read: () => Promise<T>): Promise<T | undefined> => Promise.resolve(undefined) })
     const refused = await call(live.captured, { sessionId: 's1' }) as { ok: boolean; value: unknown }
     assert.deepEqual(refused, { ok: true, value: null }, 'a refused live seed answers the typed null')
 
@@ -254,7 +243,7 @@ describe('the detail route', () => {
     const cold = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: { observeSession: () => Promise.resolve({
         revision: 'rev-1',
         events: [
@@ -281,7 +270,7 @@ describe('the detail route', () => {
     const unkeyed = ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: { observeSession: () => Promise.resolve({
         events: [header(1, { model: 'deepseek-v4-flash', provider: 'deepseek' })],
         [Symbol.dispose]: () => {},
@@ -349,7 +338,7 @@ describe('the cold fold (issue #145)', () => {
     return ctxOf({
       connection: { fetch: { register: () => () => {} } },
       sessions: sessionsWith(okSession()),
-      stateOf: () => undefined,
+      stateOf: () => {},
       sessionQuery: { observeSession: (id: string) => observe(id) },
       sessionPersistence: persistence,
     })

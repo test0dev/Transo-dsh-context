@@ -102,11 +102,7 @@ function stageFileIfPresent(baseline: Baseline, tagPath: string, localName: stri
 }
 
 function hostDepsOf(baseline: Baseline): Record<string, string> {
-  return {
-    '@deepseek-ai/cordis': baseline.cordis,
-    '@deepseek-ai/dsh-session': baseline.session,
-    semver: '^7.8.5',
-  }
+  return { '@deepseek-ai/cordis': baseline.cordis, '@deepseek-ai/dsh-session': baseline.session, semver: '^7.8.5' }
 }
 
 export function ensureHostDeps(baseline: Baseline): void {
@@ -456,12 +452,12 @@ export function foldEventTypesFromSource(): readonly string[] {
 
 export async function knownEventTypesOf(baseline: Baseline): Promise<ReadonlySet<string>> {
   const file = stageFile(baseline, 'packages/core/session/src/known-event-types.ts', join('dsh', 'known-event-types.ts'))
-  const mod = await import(file)
-  return mod.KNOWN_SESSION_EVENT_TYPES as ReadonlySet<string>
+  const mod = await import(file) as { KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> }
+  return mod.KNOWN_SESSION_EVENT_TYPES
 }
 
 export async function platformModulesOf(baseline: Baseline): Promise<readonly string[]> {
   const file = stageFile(baseline, 'packages/client/web/src/platform.ts', join('dsh', 'platform.ts'))
-  const mod = await import(file)
-  return mod.PLATFORM_MODULES as readonly string[]
+  const mod = await import(file) as { PLATFORM_MODULES: readonly string[] }
+  return mod.PLATFORM_MODULES
 }

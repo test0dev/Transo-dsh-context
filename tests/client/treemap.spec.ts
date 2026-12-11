@@ -33,10 +33,7 @@ describe('mapOf grouping', () => {
   })
 
   test('every surviving system version counts in the one system block, whose area is their sum', () => {
-    const cats = mapOf(asm({ systems: [
-      { seq: 1, time: 1, tokens: 100 },
-      { seq: 3, time: 3, tokens: 50 },
-    ] }), kit.t, kit.catLabel)
+    const cats = mapOf(asm({ systems: [ { seq: 1, time: 1, tokens: 100 }, { seq: 3, time: 3, tokens: 50 } ] }), kit.t, kit.catLabel)
     assert.deepEqual(cats, [{
       cat: 'system',
       tokens: 150,
@@ -167,7 +164,8 @@ describe('squarify', () => {
     assert.deepEqual(squarify([sized(10)], { x: 0, y: 0, w: 0, h: 100 }), [])
     assert.deepEqual(squarify([sized(10)], { x: 0, y: 0, w: 100, h: 0 }), [])
     assert.deepEqual(squarify([sized(10, 'a'), sized(0)], { x: 5, y: 6, w: 100, h: 50 }), [
-      { item: { tokens: 10, tag: 'a' }, rect: { x: 5, y: 6, w: 100, h: 50 } }],
+      { item: { tokens: 10, tag: 'a' }, rect: { x: 5, y: 6, w: 100, h: 50 } },
+],
     )
   })
 
@@ -236,7 +234,7 @@ function reply(value: unknown): Envelope {
 function stubVersion(handler: (call: number) => unknown): { calls: Call[] } {
   const calls: Call[] = []
   vi.stubGlobal('fetch', async (input: unknown, init: { body: string; method?: string }) => {
-    calls.push({ url: String(input), body: JSON.parse(String(init.body)) })
+    calls.push({ url: String(input), body: JSON.parse(init.body) })
     return reply(handler(calls.length - 1))
   })
   return { calls }
@@ -465,7 +463,7 @@ describe('the version route', () => {
     const calls: unknown[] = []
     let release: (res: Envelope) => void = () => {}
     vi.stubGlobal('fetch', (_input: unknown, init: { body: string; method?: string }) => {
-      calls.push({ body: JSON.parse(String(init.body)), method: init.method })
+      calls.push({ body: JSON.parse(init.body) as unknown, method: init.method })
       return new Promise<Envelope>((resolve) => { release = resolve })
     })
     const a = await probe(module)
@@ -518,7 +516,7 @@ describe('the version route', () => {
     const pendingCalls: unknown[] = []
     let release: (res: Envelope) => void = () => {}
     vi.stubGlobal('fetch', (_input: unknown, init: { body: string }) => {
-      pendingCalls.push(JSON.parse(String(init.body)))
+      pendingCalls.push(JSON.parse(init.body))
       return new Promise<Envelope>((resolve) => { release = resolve })
     })
     const late = await probe(module)

@@ -56,7 +56,7 @@ function markBefore(marks: readonly StepMark[], seq: number): StepMark | undefin
     if (marks[mid].seq < seq) low = mid + 1
     else high = mid
   }
-  return low > 0 ? marks[low - 1] : undefined
+  return marks[low - 1]
 }
 
 export function toolCallRowsOf(
@@ -89,7 +89,7 @@ export function toolCallMatches(row: ToolCallRow, query: string): boolean {
 }
 
 function msOf(row: ToolCallRow): number {
-  return row.ms === undefined ? -1 : row.ms
+  return row.ms ?? -1
 }
 
 export function sortToolCallRows(rows: readonly ToolCallRow[], sort: ToolCallSort): ToolCallRow[] {

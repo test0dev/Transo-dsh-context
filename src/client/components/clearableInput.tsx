@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactElement, type RefObject } from 'react'
+import { useRef, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { IconClose } from '../primitives'
 
 export interface ClearableInputProps {
@@ -11,7 +11,8 @@ export interface ClearableInputProps {
   type?: 'search' | 'text'
   onKeyDown?: (ev: KeyboardEvent<HTMLInputElement>) => void
   inputRef?: RefObject<HTMLInputElement>
-  combobox?: { controls: string; active?: string | undefined }
+  trailing?: ReactNode
+  combobox?: { controls: string; active?: string }
 }
 
 export function isClearableField(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
@@ -41,7 +42,7 @@ export function ClearButton(props: { label: string; onClick: () => void; classNa
   return (
     <button
       type="button"
-      className={'lc-searchbox-x' + (props.className !== undefined ? ' ' + props.className : '')}
+      className={`lc-searchbox-x${props.className !== undefined ? ` ${props.className}` : ''}`}
       title={props.label}
       aria-label={props.label}
       onMouseDown={(ev) => { ev.preventDefault() }}
@@ -56,13 +57,17 @@ export function ClearableInput(props: ClearableInputProps): ReactElement {
   const ownRef = useRef<HTMLInputElement>(null)
   const ref = props.inputRef ?? ownRef
   const filled = props.value !== ''
+  const hasTrailing = props.trailing !== undefined && props.trailing !== null
+  const clear = filled ? (
+    <ClearButton label={props.clearLabel} onClick={() => { props.onChange(''); ref.current?.focus() }} />
+  ) : null
   const handleKeyDown = (ev: KeyboardEvent<HTMLInputElement>): void => {
     props.onKeyDown?.(ev)
     if (ev.defaultPrevented) return
     clearOnEscape(ev, () => { props.onChange('') })
   }
   return (
-    <span className={'lc-searchbox' + (filled ? ' lc-searchbox-on' : '')}>
+    <span className={`lc-searchbox${filled ? ' lc-searchbox-on' : ''}${hasTrailing ? ' lc-searchbox-with-tools' : ''}`}>
       <input
         ref={ref}
         type={props.type ?? 'text'}
@@ -79,9 +84,9 @@ export function ClearableInput(props: ClearableInputProps): ReactElement {
         onChange={(ev) => { props.onChange(ev.target.value) }}
         onKeyDown={handleKeyDown}
       />
-      {filled ? (
-        <ClearButton label={props.clearLabel} onClick={() => { props.onChange(''); ref.current?.focus() }} />
-      ) : null}
+      {hasTrailing
+        ? <span className="lc-searchbox-tools">{props.trailing}{clear}</span>
+        : clear}
     </span>
   )
 }

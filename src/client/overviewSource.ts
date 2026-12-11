@@ -307,7 +307,7 @@ interface HeldPart<T> {
 }
 
 function heldFor<T>(held: HeldPart<T> | null, key: string): HeldPart<T> | null {
-  return held !== null && held.key === key ? held : null
+  return held?.key === key ? held : null
 }
 
 function useOverviewPart<T>(options: PartOptions<T>): PartState<T> {
@@ -352,7 +352,7 @@ function useOverviewPart<T>(options: PartOptions<T>): PartState<T> {
       try {
         const heldPart = heldFor(heldRef.current, key)
         const body: OverviewRequest = { ...request, revision: heldPart === null ? null : heldPart.revision }
-        const read = await postRoute(OVERVIEW_ROUTE, body, overviewValueOf, { label: 'overview ' + request.part })
+        const read = await postRoute(OVERVIEW_ROUTE, body, overviewValueOf, { label: `overview ${request.part}` })
         if (stopped()) return
         if (read === null) {
           setError(true)
@@ -454,11 +454,7 @@ export async function retryBackfill(): Promise<void> {
 }
 
 export function useOverviewSummary(scope: OverviewScope | null, enabled: boolean): OverviewSummaryState {
-  const state = useOverviewPart({
-    request: enabled && scope !== null ? { part: 'summary', scope } : null,
-    enabled,
-    pick: pickSummary,
-  })
+  const state = useOverviewPart({ request: enabled && scope !== null ? { part: 'summary', scope } : null, enabled, pick: pickSummary })
   const coverage = state.data?.summary.coverage ?? null
   const following = coverage !== null && !coverage.complete
   const progressKey = coverage === null ? '' : [coverage.remaining, coverage.covered, coverage.total].join(',')
@@ -486,11 +482,7 @@ export function useOverviewSummary(scope: OverviewScope | null, enabled: boolean
 }
 
 export function useOverviewDays(scope: OverviewScope | null, enabled: boolean): PartState<OverviewDaysPart> {
-  return useOverviewPart({
-    request: enabled && scope !== null ? { part: 'days', scope } : null,
-    enabled,
-    pick: pickDays,
-  })
+  return useOverviewPart({ request: enabled && scope !== null ? { part: 'days', scope } : null, enabled, pick: pickDays })
 }
 
 export function useOverviewPage(request: Omit<OverviewRequest, 'revision'> | null, enabled: boolean): PartState<{ page: OverviewPage; pricingReady: boolean }> {

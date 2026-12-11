@@ -2,8 +2,7 @@ import { readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { NODE_ATOMIC_FS, storagePathOf, writeFileAtomic } from './storage'
-import type { HostSession, SessionMaterialization } from './overviewCorpus'
-import { hostSessionFromMaterialization, parseSessionMaterialization, stableHashOf } from './overviewCorpus'
+import { hostSessionFromMaterialization, parseSessionMaterialization, stableHashOf, type HostSession, type SessionMaterialization } from './overviewCorpus'
 import { asRecord } from './record'
 import { optionalNumOf } from './overviewDecode'
 import { ACTIVITY_STATE_VERSION } from './activity'
@@ -30,11 +29,7 @@ export interface OverviewFoldVersions {
 }
 
 export function overviewFoldVersions(config?: Config): OverviewFoldVersions {
-  return {
-    timeline: TIMELINE_STATE_VERSION,
-    activity: ACTIVITY_STATE_VERSION,
-    config: JSON.stringify(resolveBounds(config)),
-  }
+  return { timeline: TIMELINE_STATE_VERSION, activity: ACTIVITY_STATE_VERSION, config: JSON.stringify(resolveBounds(config)) }
 }
 
 function sameVersions(left: OverviewFoldVersions | undefined, right: OverviewFoldVersions): boolean {
@@ -347,13 +342,11 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
   }
 
   const requestDrain = (): Promise<boolean> => {
-    if (drainPromise === null) {
-      drainPromise = drain().finally(() => {
-        drainPromise = null
-        if (active === null && hasWork(pending)) void requestDrain()
-        else if (active === null) clearHistory()
-      })
-    }
+    drainPromise ??= drain().finally(() => {
+      drainPromise = null
+      if (active === null && hasWork(pending)) void requestDrain()
+      else if (active === null) clearHistory()
+    })
     return drainPromise
   }
 
@@ -366,8 +359,8 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
     ;(timer as { unref?: () => void }).unref?.()
   }
 
-  const waitForCapacity = async (): Promise<boolean> => {
-    return await new Promise<boolean>((resolve) => {
+  const waitForCapacity = async (): Promise<boolean> =>
+    await new Promise<boolean>((resolve) => {
       const ready = (): void => {
         clearTimeout(timeout)
         resolve(!disposed)
@@ -379,7 +372,6 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
       ;(timeout as { unref?: () => void }).unref?.()
       capacityWaiters.add(ready)
     })
-  }
 
   const accept = async (descriptor: Descriptor): Promise<boolean> => {
     for (;;) {

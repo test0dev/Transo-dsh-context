@@ -102,7 +102,7 @@ describe('imageCountOf', () => {
       { type: 'text', text: 'y' },
     ]), 2)
     assert.equal(imageCountOf(undefined), 0)
-    assert.equal(imageCountOf('x' as never), 0)
+    assert.equal(imageCountOf('x'), 0)
   })
 })
 
@@ -122,7 +122,7 @@ describe('firstText', () => {
       { type: 'text', text: '  real   text ' },
     ]), 'real text')
     assert.equal(firstText(undefined), '')
-    assert.equal(firstText(null as never), '')
+    assert.equal(firstText(null), '')
   })
 })
 
@@ -144,10 +144,7 @@ describe('injectionSourceName', () => {
       kind: 'agent-instructions',
       changes: [{ path: 'AGENTS.md' }, { path: 'AGENTS.md' }, { path: 'docs/TEAM.md' }],
     }), 'AGENTS.md, docs/TEAM.md')
-    assert.equal(injectionSourceName({
-      kind: 'agent-instructions',
-      changes: [null, { path: '' }, { path: 'A.md' }],
-    }), 'A.md')
+    assert.equal(injectionSourceName({ kind: 'agent-instructions', changes: [null, { path: '' }, { path: 'A.md' }] }), 'A.md')
     for (const source of [
       { kind: 'agent-instructions', changes: [null] },
       { kind: 'agent-instructions', changes: [] },

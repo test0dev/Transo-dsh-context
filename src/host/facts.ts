@@ -111,10 +111,7 @@ function pickedValuesOf(block: unknown): Record<string, unknown> | undefined {
 function kernelOf(block: unknown): KernelFacts {
   const asOfSeq = asOfSeqOf(block)
   const values = pickedValuesOf(block)
-  return {
-    ...(asOfSeq === undefined ? {} : { asOfSeq }),
-    ...(values === undefined ? {} : { values }),
-  }
+  return { ...(asOfSeq === undefined ? {} : { asOfSeq }), ...(values === undefined ? {} : { values }) }
 }
 
 function kernelOfLive(projections: StateProjectionsFace | undefined, session: unknown): KernelFacts {
@@ -142,11 +139,7 @@ function windowFloorOf(items: readonly { seq: number }[], tail: number, floor: n
 
 function surfacePartOf(state: TimelineState, tail: number, archiveTail: number): SurfaceNodeWindow {
   const window = surfaceWindowOf(state, tail, archiveTail)
-  return {
-    ...window,
-    nodes: window.nodes.map(node => ({ ...node })),
-    archive: window.archive.map(node => ({ ...node })),
-  }
+  return { ...window, nodes: window.nodes.map(node => ({ ...node })), archive: window.archive.map(node => ({ ...node })) }
 }
 
 function recentPartOf(state: TimelineState, tail: number): RecentFacts {
@@ -176,7 +169,7 @@ const briefNodesCache = new WeakMap<TimelineState, { rev: number; nodes: Surface
 function briefNodesFor(state: TimelineState): SurfaceNode[] {
   const rev = state.detailRev ?? 0
   const cached = briefNodesCache.get(state)
-  if (cached !== undefined && cached.rev === rev) return cached.nodes
+  if (cached?.rev === rev) return cached.nodes
   const nodes = briefNodesOf(state.surface, state.archived)
   briefNodesCache.set(state, { rev, nodes })
   return nodes
@@ -280,10 +273,7 @@ export interface FactsChannelDeps {
 }
 
 export function watchFactsChannel(ctx: Context, bounds: FoldBounds, deps: FactsChannelDeps = {}): void {
-  const coldStates = deps.coldStates ?? createColdTimelineStates(ctx, bounds, {
-    coldReads: deps.coldReads,
-    idleSweepMs: deps.idleSweepMs,
-  })
+  const coldStates = deps.coldStates ?? createColdTimelineStates(ctx, bounds, { coldReads: deps.coldReads, idleSweepMs: deps.idleSweepMs })
   const caps = windowCapsOf(bounds)
   mountPostRoute({
     ctx,

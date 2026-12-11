@@ -2,8 +2,7 @@ import { createElement as h } from 'react'
 import assert from 'node:assert/strict'
 import { describe, test, vi } from 'vitest'
 import { BASELINES } from '../../baselines'
-import { conversationNodesOf, imageLoaderOf, openResourceVia, openSessionVia, sessionAddressOf } from '../../../src/client/services'
-import type { SessionStandardProps } from '../../../src/client/services'
+import { conversationNodesOf, imageLoaderOf, openResourceVia, openSessionVia, sessionAddressOf, type SessionStandardProps } from '../../../src/client/services'
 import { makeContentFetcher, watchHistoryFaces } from '../../../src/client/historyPage'
 import { makeRichText } from '../../../src/client/components/richText'
 import { makeContextView } from '../../../src/client/components/contextView'
@@ -26,14 +25,14 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', async () => {
   return {
     MarkdownText: (props: Record<string, unknown>) => {
       captured.markdownProps = props
-      return React.createElement('div', null, String(props.text ?? ''))
+      return React.createElement('div', null, (props.text ?? '') as string)
     },
     JsonTree: () => React.createElement('div', null, 'json-tree'),
     IconCopyOutlineRegular: () => React.createElement('span', null),
     IconCheckOutlineRegular: () => React.createElement('span', null),
     IconSettingsOutlineMedium: () => React.createElement('span', null),
-    useCodeHighlighter: () => () => undefined,
-    useDismissOnOutsidePointer: () => undefined,
+    useCodeHighlighter: () => () => {},
+    useDismissOnOutsidePointer: () => {},
     writeClipboard: async () => true,
   }
 })

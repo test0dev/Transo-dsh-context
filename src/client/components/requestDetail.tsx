@@ -72,10 +72,7 @@ export function makeRequestDetail(
     if (n.cat === 'assistant') {
       const names = n.calls !== undefined && n.calls.length > 0 ? n.calls : callNamesOf(conv)
       const own = n.text !== undefined && n.text !== '' ? n.text : blockSummaryOf(conv) ?? ''
-      return {
-        tag: names.length > 0 ? names.join(' › ') : null,
-        text: own !== '' ? own : (names.length > 0 ? '' : t('node.empty')),
-      }
+      return { tag: names.length > 0 ? names.join(' › ') : null, text: own !== '' ? own : (names.length > 0 ? '' : t('node.empty')) }
     }
     if (n.cat === 'inject') {
       const text = n.text !== undefined && n.text !== ''
@@ -84,14 +81,11 @@ export function makeRequestDetail(
       return { tag: formLabelOf(t, n.form), text }
     }
     const imgs = n.imgs ?? 0
-    return {
-      tag: imgs > 0 ? t('attach.image') + (imgs > 1 ? ' ×' + String(imgs) : '') : null,
-      text: n.text ?? '',
-    }
+    return { tag: imgs > 0 ? t('attach.image') + (imgs > 1 ? ` ×${String(imgs)}` : '') : null, text: n.text ?? '' }
   }
 
   function factTitle(tag: string | null, text: string): string {
-    return tag !== null ? (text !== '' ? tag + ' · ' + text : tag) : text
+    return tag !== null ? (text !== '' ? `${tag} · ${text}` : tag) : text
   }
 
   function BriefSection(props: {
@@ -100,8 +94,8 @@ export function makeRequestDetail(
     onLocate?: (node: SurfaceNode, isResponse: boolean) => void
   }): ReactElement {
     const { opener, inputs, response } = props.brief ?? { inputs: [] }
-    const convOf = props.convOf ?? (() => undefined)
-    const hint = props.onLocate !== undefined ? ' — ' + t('brief.locate') : ''
+    const convOf = props.convOf ?? (() => {})
+    const hint = props.onLocate !== undefined ? ` — ${t('brief.locate')}` : ''
     const locateChip = props.onLocate === undefined ? undefined : (n: SurfaceNode) =>
       (e?: MouseEvent) => { e?.stopPropagation(); props.onLocate?.(n, false) }
     const MAX_CHIPS = 3
@@ -110,7 +104,7 @@ export function makeRequestDetail(
       return (
         <span
           key={n.seq}
-          className={'lc-brief-chip' + (grow ? ' lc-brief-chip-grow' : '') + (onClick !== undefined ? ' lc-brief-chip-link hover:bg-(--dsw-alias-interactive-bg-hover)' : '')}
+          className={`lc-brief-chip${grow ? ' lc-brief-chip-grow' : ''}${onClick !== undefined ? ' lc-brief-chip-link hover:bg-(--dsw-alias-interactive-bg-hover)' : ''}`}
           title={factTitle(tag, text) + hint}
           onClick={onClick}
         >
@@ -150,7 +144,7 @@ export function makeRequestDetail(
     )
   }
 
-  return memo(function RequestDetail(props: RequestDetailProps): ReactElement | null {
+  return memo((props: RequestDetailProps): ReactElement | null => {
     kit.useLocaleTick()
     const req = props.request
     if (!req) return null
@@ -182,14 +176,14 @@ export function makeRequestDetail(
         <div className="lc-detail-head">
           <b>{head}</b>
           {marker !== null && markerAt !== null
-            ? <span className="lc-detail-marker" title={eventLabel(marker)}>{'✂ ' + markerAt}</span>
+            ? <span className="lc-detail-marker" title={eventLabel(marker)}>{`✂ ${markerAt}`}</span>
             : null}
           {isTurn ? <span className="lc-detail-tag">{t('detail.lastStep')}</span> : null}
           {delta ? <span className="lc-detail-tag">{t('gran.delta')}</span> : null}
           <span className="lc-detail-time">{fmtTime(req.time)}</span>
           <span className="lc-detail-metrics">
             {delta ? (
-              <span className={'lc-detail-metric' + (net > 0 ? ' lc-detail-metric-up' : net < 0 ? ' lc-detail-metric-down' : '')}>
+              <span className={`lc-detail-metric${net > 0 ? ' lc-detail-metric-up' : net < 0 ? ' lc-detail-metric-down' : ''}`}>
                 {t('tip.delta', { n: (net > 0 ? '+' : '') + fmt(net) })}
               </span>
             ) : null}

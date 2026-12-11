@@ -17,21 +17,11 @@ function at(daysFromNewYear: number): number {
 }
 
 function assistantMessage(time: number, usage?: unknown): SessionEvent {
-  return {
-    type: 'assistant/message',
-    seq: 1,
-    time,
-    data: usage === undefined ? {} : { usage },
-  } as never
+  return { type: 'assistant/message', seq: 1, time, data: usage === undefined ? {} : { usage } } as never
 }
 
 function turnMessage(time: number, turn: number, usage?: unknown): SessionEvent {
-  return {
-    type: 'assistant/message',
-    seq: 1,
-    time,
-    data: { turn, ...(usage === undefined ? {} : { usage }) },
-  } as never
+  return { type: 'assistant/message', seq: 1, time, data: { turn, ...(usage === undefined ? {} : { usage }) } } as never
 }
 
 describe('contextActivity unit: shape', () => {
@@ -137,10 +127,7 @@ describe('applyActivity: the ledger', () => {
     assert.deepEqual(state.days, { '2026-01-01': { tokens: 21, requests: 1 } })
     state = applyActivity(state, assistantMessage(at(0), { outputTokens: 1 }))
     state = applyActivity(state, assistantMessage(at(1), { inputTokens: 3 }))
-    assert.deepEqual(state.days, {
-      '2026-01-01': { tokens: 22, requests: 2 },
-      '2026-01-02': { tokens: 3, requests: 1 },
-    })
+    assert.deepEqual(state.days, { '2026-01-01': { tokens: 22, requests: 2 }, '2026-01-02': { tokens: 3, requests: 1 } })
   })
 
   test('unreadable usage counts its request without tokens; usable buckets are sanitized', () => {
@@ -196,12 +183,7 @@ function toolCall(time: number, callId: unknown, name: unknown): SessionEvent {
 }
 
 function skillResult(time: number, text: string, callId?: string): SessionEvent {
-  return {
-    type: 'tool/result',
-    seq: 1,
-    time,
-    data: { message: { toolCallId: callId, content: [{ type: 'text', text }] } },
-  } as never
+  return { type: 'tool/result', seq: 1, time, data: { message: { toolCallId: callId, content: [{ type: 'text', text }] } } } as never
 }
 
 const INVOCATION = { kind: 'skill-invocation', name: 'tdd', form: 'instructions' }
@@ -209,9 +191,7 @@ const INVOCATION = { kind: 'skill-invocation', name: 'tdd', form: 'instructions'
 describe('applyActivity: skill loads', () => {
   test('a `/name` invocation or developer/message carrier books its name on its day', () => {
     const state = applyActivity({ days: {} }, skillInvocation(at(0), INVOCATION))
-    assert.deepEqual(state.days, {
-      '2026-01-01': { tokens: 0, requests: 0, skills: { tdd: { n: 1, last: at(0) } } },
-    })
+    assert.deepEqual(state.days, { '2026-01-01': { tokens: 0, requests: 0, skills: { tdd: { n: 1, last: at(0) } } } })
     const developer = applyActivity({ days: {} }, {
       type: 'developer/message',
       seq: 1,
@@ -342,12 +322,7 @@ describe('applyActivity: skill loads', () => {
 })
 
 function requestHeader(model: unknown, provider: unknown): SessionEvent {
-  return {
-    type: 'request/header',
-    seq: 1,
-    time: at(0),
-    data: { header: { config: { model, provider } } },
-  } as never
+  return { type: 'request/header', seq: 1, time: at(0), data: { header: { config: { model, provider } } } } as never
 }
 
 function stepStart(time: number): SessionEvent {
@@ -399,8 +374,7 @@ describe('applyActivity: the route in force', () => {
     state = applyActivity({ days: {} }, requestHeader('deepseek-v4', undefined))
     state = applyActivity(state, assistantMessage(OFF_UTC, { inputTokens: 10 }))
     const day = state.days[dayKeyOf(OFF_UTC) ?? '']
-    assert.deepEqual(day?.cost, { '': { 'deepseek-v4': { peak: { uncached: 10, cacheRead: 0, cacheWrite: 0, output: 0 } } } },
-      'an unattributed provider is not DeepSeek, so its usage books under peak and is never doubled')
+    assert.deepEqual(day?.cost, { '': { 'deepseek-v4': { peak: { uncached: 10, cacheRead: 0, cacheWrite: 0, output: 0 } } } }, 'an unattributed provider is not DeepSeek, so its usage books under peak and is never doubled')
   })
 })
 
@@ -496,12 +470,7 @@ describe('applyActivity: turn, tool-run, and step-time attribution', () => {
 })
 
 function toolResultAt(time: number, callId: string): SessionEvent {
-  return {
-    type: 'tool/result',
-    seq: 1,
-    time,
-    data: { message: { toolCallId: callId, content: [] } },
-  } as never
+  return { type: 'tool/result', seq: 1, time, data: { message: { toolCallId: callId, content: [] } } } as never
 }
 
 function commandCall(time: number, callId: unknown, name: unknown, args?: unknown): SessionEvent {
@@ -520,10 +489,7 @@ describe('applyActivity: the per-tool table', () => {
     const day = state.days['2026-01-01']
     assert.equal(day.toolCalls, 3)
     assert.equal(day.toolsMs, 2400)
-    assert.deepEqual(day.tools, {
-      read: { n: 2, last: at(0) + 900 },
-      grep: { n: 1, last: at(0) + 1000 },
-    })
+    assert.deepEqual(day.tools, { read: { n: 2, last: at(0) + 900 }, grep: { n: 1, last: at(0) + 1000 } })
 
     const nameless = applyActivity(applyActivity({ days: {} }, toolCall(at(0), 'c9', 7)), toolResultAt(at(0), 'c9'))
     assert.equal(nameless.days['2026-01-01'].toolCalls, 1)
@@ -630,10 +596,7 @@ describe('applyActivity: the PTC dispatch pair', () => {
     const day = state.days['2026-01-01']
     assert.equal(day.toolCalls, 1, 'the inner dispatch counts, not the transport envelope')
     assert.equal(day.toolsMs, 1_500)
-    assert.deepEqual(day.tools, {
-      read: { n: 1, last: at(0) + 2_500 },
-      run_code: { n: 1, last: at(0) + 6_000 },
-    })
+    assert.deepEqual(day.tools, { read: { n: 1, last: at(0) + 2_500 }, run_code: { n: 1, last: at(0) + 6_000 } })
     assert.equal(state.toolStarts, undefined, 'both pending starts were consumed')
   })
 
@@ -802,7 +765,7 @@ describe('createContextTimelineDefinition', () => {
   test('carries the pinned projection contract; the wire and state schemas accept a real fold', () => {
     const def = createContextTimelineDefinition({}, () => false)
     assert.equal(def.key, 'contextTimeline')
-    assert.equal(def.stateVersion, 48, 'pinned: the cumulative event and model-switch totals cannot be backfilled from the retained window; 47 added agent-spawn and workflow milestones plus their todo/task transition maps, and 48 sums every surviving system prompt')
+    assert.equal(def.stateVersion, 49, 'pinned: the cumulative event and model-switch totals cannot be backfilled from the retained window; 47 added agent-spawn and workflow milestones plus their todo/task transition maps, 48 summed system prompts, and 49 adds section metadata and replacement archives')
     const drive = driveTimeline(realLog(), {}, true)
     assert.equal(def.wire.viewSchema.safeParse(drive.view).success, true, 'a real folded view validates')
     const view = drive.view
@@ -830,7 +793,7 @@ describe('createContextTimelineDefinition', () => {
     assert.equal(def.wire.viewSchema.safeParse(extra).success, false, 'strict: unknown keys rejected')
 
     const badCat = structuredClone(drive.view)
-    ;(badCat.nodes[0] as SurfaceNode).cat = 'weird' as SurfaceNode['cat']
+    ;(badCat.nodes[0]).cat = 'weird' as SurfaceNode['cat']
     assert.equal(def.wire.viewSchema.safeParse(badCat).success, false, 'the cat enum rejects unknown categories')
 
     const badTokens = structuredClone(drive.view)

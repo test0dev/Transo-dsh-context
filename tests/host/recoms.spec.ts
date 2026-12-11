@@ -129,7 +129,7 @@ describe('recom reads', () => {
 describe('recom route', () => {
   test('a usable connection serves the complete list with no-store, and absent registries stay inert', async () => {
     for (const connection of [undefined, {}]) {
-      assert.doesNotThrow(() => watchRecomChannel(fakeCtx({ connection }).ctx, { cachePath: null }))
+      assert.doesNotThrow(() => { watchRecomChannel(fakeCtx({ connection }).ctx, { cachePath: null }) })
     }
     let clock = 1_000
     const calls: string[] = []
@@ -171,7 +171,6 @@ describe('recom route', () => {
 })
 
 const CACHE_PATH = '/state/recoms.v1.json'
-
 
 function cachedRecoms(recoms: Recom[], fetchedAt: number, format: unknown = RECOM_CACHE_FORMAT): string {
   return JSON.stringify({ format, fetchedAt, recoms, sourceUrl: RECOM_CDN_URL })

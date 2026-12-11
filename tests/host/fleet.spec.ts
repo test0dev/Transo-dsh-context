@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'vitest'
 import { FLEET_ROUTE, fleetDetailOfEvents, watchFleetChannel } from '../../src/host/fleet'
-import { connectionOf, fakeCtx, observing as observingOf, OPEN_GATE, postJson, SKIP_GATE } from './helpers/ctx'
-import type { FakeCtx, FakeRoute } from './helpers/ctx'
+import { connectionOf, fakeCtx, observing as observingOf, OPEN_GATE, postJson, SKIP_GATE, type FakeCtx, type FakeRoute } from './helpers/ctx'
 
 const armed = (spec: Record<string, unknown> = {}): FakeCtx => {
   const fake = fakeCtx({ connection: connectionOf(), ...spec })
@@ -94,15 +93,11 @@ describe('watchFleetChannel gating', () => {
   })
 
   test('a throwing observation surfaces as an internal failure', async () => {
-    const { captured } = armed({
-      sessionQuery: { observeSession: () => Promise.reject(new Error('log unreadable')) },
-    })
+    const { captured } = armed({ sessionQuery: { observeSession: () => Promise.reject(new Error('log unreadable')) } })
     const r = await call(captured, { sessionId: 's1' })
     assert.equal(r.ok, false)
     assert.equal((r.error as { message: string }).message, 'log unreadable')
-    const nonError = armed({
-      sessionQuery: { observeSession: () => Promise.reject('nope') },
-    })
+    const nonError = armed({ sessionQuery: { observeSession: () => Promise.reject('nope') } })
     const r2 = await call(nonError.captured, { sessionId: 's1' })
     assert.equal((r2.error as { message: string }).message, 'nope')
   })
@@ -342,7 +337,7 @@ describe('fleetDetailOfEvents — inter-agent messages', () => {
     assert.equal(clipped.messages[0]?.report?.length, 401)
     assert.equal(clipped.messages[0]?.clipped, true)
     assert.equal(clipped.truncated, true)
-    const longSummary = 'Background subagent ' + 's'.repeat(500)
+    const longSummary = `Background subagent ${'s'.repeat(500)}`
     const summaryCut = fleetDetailOfEvents([settled(longSummary, longSummary)])
     assert.equal(summaryCut.messages[0]?.summary?.length, 401)
     assert.equal(summaryCut.messages[0]?.clipped, true)
@@ -417,13 +412,13 @@ describe('the fleet fold cache', () => {
     const { captured } = armed({
       sessionQuery: {
         observeSession: (id: string) => Promise.resolve({
-          source: 'stored', revision: 'r-' + id,
+          source: 'stored', revision: `r-${id}`,
           events: [{ type: 'user/message', seq: 1, time: 1, data: { content: [{ type: 'text', text: id }] } }],
         }),
       },
       sessionPersistence: { id: 'p1' },
     })
-    for (let i = 0; i < 9; i++) await call(captured, { sessionId: 's' + i })
+    for (let i = 0; i < 9; i++) await call(captured, { sessionId: `s${i}` })
     assert.equal((await call(captured, { sessionId: 's0' }) as { value: { initialPrompt: string } }).value.initialPrompt, 's0')
     assert.equal((await call(captured, { sessionId: 's8' }) as { value: { initialPrompt: string } }).value.initialPrompt, 's8')
 
@@ -483,7 +478,7 @@ function observingMap(byId: Record<string, unknown>, over: Record<string, unknow
   return {
     observeSession: (id: string) => {
       const events = byId[id]
-      if (events === undefined) return Promise.reject(new Error('missing ' + id))
+      if (events === undefined) return Promise.reject(new Error(`missing ${id}`))
       if (events instanceof Error) return Promise.reject(events)
       return Promise.resolve({ events, ...over, [Symbol.dispose]() { disposed += 1 } })
     },
@@ -685,12 +680,7 @@ describe('fleet summary', () => {
 
 describe('fleet batch', () => {
   test('folds each id, isolates per-id failures, dedupes, and caps the call', async () => {
-    const byId: Record<string, unknown> = {
-      a: [catalogEvent(1, 'kid')],
-      drop: new Error('unreadable'),
-      junk: 'not-events',
-      'ok-live': [],
-    }
+    const byId: Record<string, unknown> = { a: [catalogEvent(1, 'kid')], drop: new Error('unreadable'), junk: 'not-events', 'ok-live': [] }
     for (let i = 0; i < 13; i++) byId[`ok-${i}`] = []
     const query = observingMap(byId)
     const { captured } = armed({ sessionQuery: query })
@@ -708,7 +698,7 @@ describe('fleet batch', () => {
   test('serves complete history on request and the bounded excerpt otherwise', async () => {
     const messages = Array.from({ length: 85 }, (_, i) => ({
       type: 'user/message', seq: i + 1, time: i + 1,
-      data: { source: { kind: 'agent-message', senderSessionId: 'lead' }, content: [{ type: 'text', text: 'event ' + String(i) }] },
+      data: { source: { kind: 'agent-message', senderSessionId: 'lead' }, content: [{ type: 'text', text: `event ${String(i)}` }] },
     }))
     const { captured } = armed({ sessionQuery: observingMap({ p: messages }) })
     const preview = await call(captured, { batch: { ids: ['p'], mode: 'preview' } }) as { value: { rows: Record<string, { messages: unknown[]; messagesTotal?: number }> } }
@@ -791,11 +781,7 @@ describe('the fleet fold cache bounds', () => {
 describe('fleet fold cache idle sweep', () => {
   test('drops the fold cache after inactivity and a later request still serves', async () => {
     const relay = { type: 'user/message', seq: 1, time: 1, data: { source: { kind: 'agent-message', senderSessionId: 'lead' }, content: [{ type: 'text', text: 'one' }] } }
-    const keyed = {
-      sessionQuery: {
-        observeSession: () => Promise.resolve({ source: 'stored', revision: 'r-1', events: [relay] }),
-      },
-    }
+    const keyed = { sessionQuery: { observeSession: () => Promise.resolve({ source: 'stored', revision: 'r-1', events: [relay] }) } }
     const fake = fakeCtx({ connection: connectionOf(), ...keyed })
     watchFleetChannel(fake.ctx, OPEN_GATE, { idleSweepMs: 10 })
     const first = await postJson(fake.captured, FLEET_ROUTE, { sessionId: 's1', summary: true })

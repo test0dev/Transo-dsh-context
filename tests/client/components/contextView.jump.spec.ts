@@ -79,7 +79,7 @@ describe('ContextView — chat→Context jump', () => {
   test('no session id: the relay stays pending — the loading view never takes it', async () => {
     requestContextFocus('sv-jumpnone', 4)
     const View = makeView(new TestClientCtx())
-    const m = await mount(h(View, { sessionId: '', useProjection: () => undefined }))
+    const m = await mount(h(View, { sessionId: '', useProjection: () => {} }))
     assert.ok(query(m.container, '.lc-cols-main') !== null, 'a sessionless view keeps the zero layout')
     assert.equal(queryAll(m.container, '.lc-bar').length, 0)
     await m.unmount()
@@ -214,7 +214,7 @@ describe('ContextView — chat→Context jump', () => {
   test('a relay for another Session or a sessionless view stays pending', async () => {
     requestContextView('sv-viewother', 'current')
     const View = makeView(new TestClientCtx())
-    const m = await mount(h(View, { sessionId: '', useProjection: () => undefined }))
+    const m = await mount(h(View, { sessionId: '', useProjection: () => {} }))
     assert.equal(takeContextViewRequest('sv-viewother'), 'current')
     assert.equal(takeContextViewRequest('sv-viewmissing'), null)
     takeContextViewRequest('sv-viewother')
@@ -376,7 +376,7 @@ describe('ContextView — the stats board\'s lower-lane jumps', () => {
         .map((tool, i) => ({ seq: 30 + i, cat: 'tool' as const, tokens: 5, tool })),
     })
     const scroller = overflowingScroller(1400)
-    const rect = (w: number, top: number): DOMRect => ({ width: w, height: 0, top, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect)
+    const rect = (w: number, top: number): DOMRect => ({ width: w, height: 0, top, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) })
     const gBCR = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       if (this.hasAttribute('data-conversation-scroll')) return rect(0, 100)
       if (this.classList.contains('lc-ledger-chips')) return rect(260, 0)
@@ -431,7 +431,7 @@ describe('ContextView — the stats board\'s lower-lane jumps', () => {
       const gBCR = stubRevealRects(scroller, el => (el.classList.contains('lc-col-browser') ? 450 : 0))
       try {
         const View = makeView(new TestClientCtx())
-        const m = await mountInScroller(h(View, { sessionId: 'sv-tooljump-' + c.tool, useProjection: projectionsFor(c.data) }), scroller)
+        const m = await mountInScroller(h(View, { sessionId: `sv-tooljump-${c.tool}`, useProjection: projectionsFor(c.data) }), scroller)
         const chip = queryAll(m.container, '.lc-ledger-out-chips .lc-ledger-chip').find(el => text(el).startsWith(c.tool))
         assert.ok(chip !== undefined)
         await click(chip)
@@ -455,12 +455,7 @@ describe('ContextView — the stats board\'s lower-lane jumps', () => {
     const scroller = overflowingScroller(1200)
     const gBCR = stubRevealRects(scroller, el => (el.classList.contains('lc-events-card') ? 700 : 0))
     try {
-      const data = richTimeline({
-        events: [
-          ...richTimeline().events,
-          { seq: 7, time: T0 + 6000, kind: 'model', from: 'a', to: 'b' },
-        ],
-      })
+      const data = richTimeline({ events: [ ...richTimeline().events, { seq: 7, time: T0 + 6000, kind: 'model', from: 'a', to: 'b' } ] })
       const View = makeView(new TestClientCtx())
       const m = await mountInScroller(h(View, { sessionId: 'sv-eventsjump', useProjection: projectionsFor(data) }), scroller)
       await click(query(m.container, '.lc-core-kv-events'))
@@ -503,15 +498,12 @@ describe('ContextView — the events card\'s boundary rows', () => {
     const gBCR = stubRevealRects(scroller, el => (el.hasAttribute('data-lc-timeline') ? 450 : 0))
     try {
       const View = makeView(new TestClientCtx())
-      const m = await mountInScroller(h(View, {
-        sessionId: 'sv-compactjump',
-        useProjection: projectionsFor(richTimeline()),
-      }), scroller)
+      const m = await mountInScroller(h(View, { sessionId: 'sv-compactjump', useProjection: projectionsFor(richTimeline()) }), scroller)
       assert.equal(queryAll(m.container, '.lc-bar-selected').length, 0, 'nothing is pinned before the click')
 
       await click(compactionLink(m.container))
       assert.ok(query(m.container, '.lc-bar[data-seq="4"]').className.includes('lc-bar-selected'), 'the landed-on step is pinned')
-      assert.equal(query<HTMLElement>(m.container, '.lc-chart-scroll').scrollLeft, 1 * 16 + 7, 'the timeline scrolled to the landed bar')
+      assert.equal(query(m.container, '.lc-chart-scroll').scrollLeft, 1 * 16 + 7, 'the timeline scrolled to the landed bar')
       assert.equal(pickValue(m), '4', 'the browser aligns to the same step')
       assert.equal(scroller.scrollTop, 350, 'the timeline card scrolled to the scrollport top')
       await m.unmount()
@@ -534,7 +526,7 @@ describe('ContextView — the events card\'s boundary rows', () => {
     })
     const spawnView = makeView(new TestClientCtx())
     const spawn = await mount(h(spawnView, { sessionId: 'sv-spawnjump', useProjection: projectionsFor(spawnData) }))
-    await click(eventLink(spawn.container, DICT_EN['ev.agentSpawn'] + ' · spec-review'))
+    await click(eventLink(spawn.container, `${DICT_EN['ev.agentSpawn']} · spec-review`))
     assert.ok(query(spawn.container, '.lc-bar[data-seq="2"]').className.includes('lc-bar-selected'), 'the spawned step is pinned')
     assert.equal(pickValue(spawn), '2')
     await spawn.unmount()
@@ -550,7 +542,7 @@ describe('ContextView — the events card\'s boundary rows', () => {
     for (const [label, fields] of cases) {
       const View = makeView(new TestClientCtx())
       const data = richTimeline({ events: [{ seq: 3, time: T0 + 2000, ...fields }] })
-      const m = await mount(h(View, { sessionId: 'sv-workflow-' + label, useProjection: projectionsFor(data) }))
+      const m = await mount(h(View, { sessionId: `sv-workflow-${label}`, useProjection: projectionsFor(data) }))
       await click(eventLink(m.container, label))
       assert.ok(query(m.container, '.lc-bar[data-seq="4"]').className.includes('lc-bar-selected'), label)
       assert.equal(pickValue(m), '4', label)
@@ -590,10 +582,10 @@ describe('ContextView — the events card\'s boundary rows', () => {
       })),
       events: [{ seq: 15, time: T0 + 150, kind: 'compaction', count: 1, turn: 1, step: 2 }],
     })
-    const originalRect = Element.prototype.getBoundingClientRect
+    const originalRect = Reflect.get(Element.prototype, 'getBoundingClientRect')
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       if (this.classList.contains('lc-chart')) {
-        return { top: 0, left: 0, right: 400, bottom: 148, width: 400, height: 148, x: 0, y: 0, toJSON: () => null } as DOMRect
+        return { top: 0, left: 0, right: 400, bottom: 148, width: 400, height: 148, x: 0, y: 0, toJSON: () => null }
       }
       return originalRect.call(this)
     })
@@ -671,13 +663,10 @@ describe('ContextView — injection rows reveal their item', () => {
     const gBCR = stubRevealRects(scroller, el => (el.classList.contains('lc-col-browser') ? 450 : 0))
     try {
       const View = makeView(new TestClientCtx())
-      const m = await mountInScroller(h(View, {
-        sessionId: 'sv-injectfocus',
-        useProjection: projectionsFor(injectTimeline()),
-      }), scroller)
+      const m = await mountInScroller(h(View, { sessionId: 'sv-injectfocus', useProjection: projectionsFor(injectTimeline()) }), scroller)
       assert.equal(queryAll(m.container, '.lc-br-elem-on').length, 0, 'nothing is open before the click')
 
-      await click(eventLink(m.container, DICT_EN['form.notice'] + ' · hook'))
+      await click(eventLink(m.container, `${DICT_EN['form.notice']} · hook`))
 
       assert.equal(pickValue(m), '4', 'the entry step is selected')
       const open = queryAll(m.container, '.lc-br-elem-on')
@@ -693,7 +682,7 @@ describe('ContextView — injection rows reveal their item', () => {
 
   test('an injection past the last request reveals on the live surface', async () => {
     const m = await mountInject('sv-injectlive', injectTimeline())
-    await click(eventLink(m.container, DICT_EN['form.notice'] + ' · late'))
+    await click(eventLink(m.container, `${DICT_EN['form.notice']} · late`))
     assert.equal(pickValue(m), 'live')
     const open = queryAll(m.container, '.lc-br-elem-on')
     assert.equal(open.length, 1)
@@ -703,7 +692,7 @@ describe('ContextView — injection rows reveal their item', () => {
 
   test('an injection whose item is no longer served moves to its step, opening the category only', async () => {
     const m = await mountInject('sv-injectdropped', injectTimeline())
-    await click(eventLink(m.container, DICT_EN['form.context'] + ' · dropped'))
+    await click(eventLink(m.container, `${DICT_EN['form.context']} · dropped`))
     assert.equal(pickValue(m), '8')
     assert.equal(queryAll(m.container, '.lc-br-elem-on').length, 0, 'the item is not served, so no row can open')
     assert.ok(queryAll(m.container, '.lc-br-cat-row')[3].className.includes('lc-br-cat-open'))
@@ -717,7 +706,7 @@ describe('ContextView — injection rows reveal their item', () => {
     })
 
     const m = await mountInject('sv-injectshadow', archived(6))
-    await click(eventLink(m.container, DICT_EN['form.notice'] + ' · hook'))
+    await click(eventLink(m.container, `${DICT_EN['form.notice']} · hook`))
     assert.equal(pickValue(m), '4')
     const open = queryAll(m.container, '.lc-br-elem-on')
     assert.equal(open.length, 1)
@@ -725,7 +714,7 @@ describe('ContextView — injection rows reveal their item', () => {
     await m.unmount()
 
     const gone = await mountInject('sv-injectgone', archived(4))
-    await click(eventLink(gone.container, DICT_EN['form.notice'] + ' · hook'))
+    await click(eventLink(gone.container, `${DICT_EN['form.notice']} · hook`))
     assert.equal(pickValue(gone), 'live')
     assert.equal(queryAll(gone.container, '.lc-br-elem-on').length, 0)
     assert.ok(!queryAll(gone.container, '.lc-br-cat-row')[3].className.includes('lc-br-cat-open'))

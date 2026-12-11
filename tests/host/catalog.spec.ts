@@ -30,7 +30,6 @@ const PRICES = {
   },
 }
 
-
 interface FetchCall { url: string }
 
 function fetcherOf(
@@ -40,7 +39,7 @@ function fetcherOf(
   return (url) => {
     calls.push({ url })
     const route = routes.find(candidate => candidate.match(url))
-    if (route === undefined) return Promise.reject(new Error('unexpected ' + url))
+    if (route === undefined) return Promise.reject(new Error(`unexpected ${url}`))
     if (route.reject === true) return Promise.reject(new Error('down'))
     return Promise.resolve({
       ok: (route.status ?? 200) === 200,
@@ -161,7 +160,7 @@ describe('catalog service', () => {
     assert.ok(service.book() !== null)
     service.dispose()
     assert.equal(service.book(), null)
-    await service.ensure()
+    service.ensure()
     assert.equal(service.book(), null)
   })
 
@@ -196,10 +195,7 @@ describe('catalog defaults', () => {
 
   test('reads the plugin version from its own package manifest when no override is injected', async () => {
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
-    const service = createCatalogService({
-      fetch: fetcherOf([{ match: isVersionUrl, body: { version: '0.90.0' } }]),
-      cachePath: null,
-    })
+    const service = createCatalogService({ fetch: fetcherOf([{ match: isVersionUrl, body: { version: '0.90.0' } }]), cachePath: null })
     assert.equal(service.currentVersion(), pkg.version)
     assert.equal((await service.version()).value, '0.90.0')
   })
@@ -329,7 +325,7 @@ describe('catalog price cache', () => {
     assert.equal(service.pricesVersion(), 1)
     assert.equal(priceOf(service.book(), 'deepseek', 'deepseek-v4-flash')?.out, 0.6, 'the in-memory book survives')
     assert.equal(io.writes, 0, 'an empty source is never persisted')
-    assert.deepEqual(JSON.parse(io.files.get(CACHE_PATH) ?? '{}').source, PRICES, 'the good persisted book survives')
+    assert.deepEqual((JSON.parse(io.files.get(CACHE_PATH) ?? '{}') as { source?: unknown }).source, PRICES, 'the good persisted book survives')
   })
 
   test('a transient cache read failure is retried on a later ensure', async () => {

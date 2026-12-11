@@ -6,8 +6,10 @@ import { mergeComms, mergeDelegations } from '../fleetDetail'
 import { attestedNamesOf, commsAgentsOf } from '../fleetAgents'
 import { mergedDetailOf, useFleetDetails, useFleetModel } from '../fleetModel'
 import { teamOfProjection, teamWithSummaryRosterOf } from '../fleetTeam'
-import type { ClientCtx, SessionStandardProps } from '../services'
-import { CONTEXT_VIEW_ID, openChildAsideVia, openSessionVia, seatKeyOf, seedConversationViewVia, unsupportedOf } from '../services'
+import {
+  CONTEXT_VIEW_ID, openChildAsideVia, openSessionVia, seatKeyOf, seedConversationViewVia, unsupportedOf,
+  type ClientCtx, type SessionStandardProps,
+} from '../services'
 import { useFleetMemberFocus } from '../viewFocus'
 import { useContextSession } from '../sessionData'
 import type { ViewKit } from '../viewkit'
@@ -103,11 +105,7 @@ export function makeFleetView(
     const open = (id: string): void => {
       const node = byId.get(id)
       /* v8 ignore next 5 */
-      if (openChildAsideVia(ctx, {
-        childSessionId: id,
-        parentSessionId: node?.parentId,
-        mode: node?.identity?.mode,
-      })) return
+      if (openChildAsideVia(ctx, { childSessionId: id, parentSessionId: node?.parentId, mode: node?.identity?.mode })) return
       openSessionVia(ctx, id)
     }
     const enter = (id: string): void => {

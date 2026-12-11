@@ -101,7 +101,7 @@ export function agentRowOf(value: unknown): AgentRow | null {
 }
 
 export function familyParentOf(row: AgentRow | undefined): string | undefined {
-  return row !== undefined && row.origin === 'subagent' ? row.parentId : undefined
+  return row?.origin === 'subagent' ? row.parentId : undefined
 }
 
 export function modelLabelOf(model: string | undefined, effort: string | undefined): string | undefined {
@@ -123,10 +123,7 @@ export function agentIdentityOf(value: unknown): AgentIdentity | null {
   const rec = asRecord(value)
   if (rec === null) return null
   if (rec.mode !== 'one-shot' && rec.mode !== 'continuable') return null
-  return {
-    mode: rec.mode,
-    ...(typeof rec.label === 'string' && rec.label !== '' ? { label: rec.label } : {}),
-  }
+  return { mode: rec.mode, ...(typeof rec.label === 'string' && rec.label !== '' ? { label: rec.label } : {}) }
 }
 
 export function agentDurationOf(value: unknown): number | null {
@@ -159,12 +156,7 @@ export function agentStatsOf(values: Record<string, unknown> | undefined): Agent
       const window = typeof pressure.contextWindow === 'number' && pressure.contextWindow > 0
         ? pressure.contextWindow
         : undefined
-      head = {
-        tokens,
-        window,
-        pct: window !== undefined ? occupancyPercent(tokens, window) : null,
-        parts: [],
-      }
+      head = { tokens, window, pct: window !== undefined ? occupancyPercent(tokens, window) : null, parts: [] }
     }
   }
   return {

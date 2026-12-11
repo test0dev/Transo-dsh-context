@@ -19,7 +19,7 @@ export function useAnchoredPanel(
   const dismiss = useCallback((): void => { close.current() }, [])
   useDismissOnOutsidePointer(anchorRef, open, dismiss, panelRef)
   useEffect(() => {
-    if (!open) return undefined
+    if (!open) return
     const onScroll = (ev: Event): void => {
       const target = ev.target
       if (target instanceof Node && panelRef.current?.contains(target) === true) return
@@ -42,7 +42,7 @@ export function useAnchoredPanel(
     const top = below + panel.offsetHeight > window.innerHeight - MARGIN
       ? Math.max(MARGIN, rect.top - panel.offsetHeight - GAP)
       : below
-    setSpot(current => current !== null && current.left === left && current.top === top ? current : { left, top })
+    setSpot(current => current?.left === left && current.top === top ? current : { left, top })
   })
   return open ? spot : null
 }

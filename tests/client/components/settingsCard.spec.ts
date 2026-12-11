@@ -15,7 +15,7 @@ const kit = makeKit()
 const PluginConfigCard = makePluginConfigCard(kit)
 
 function hookFor(state: SettingsState) {
-  return <T,>(sel: (s: SettingsState) => T): T => sel(state)
+  return <T>(sel: (s: SettingsState) => T): T => sel(state)
 }
 
 function stateOf(partial: Partial<SettingsState> = {}): SettingsState {
@@ -386,7 +386,7 @@ function trigger(m: Mounted): HTMLElement {
   return query(m.container, '.lc-dp-trigger')
 }
 
-function cell(m: Mounted, key: string): HTMLElement {
+function cell(_m: Mounted, key: string): HTMLElement {
   const found = queryAll(document.body, '.lc-dp-cell').find(el => el.getAttribute('aria-label') === key)
   if (found === undefined) throw new Error(`no day cell: ${key}`)
   return found
@@ -634,7 +634,7 @@ describe('the panel seat', () => {
       const { m } = await open()
       const rect = { left: 800, right: 900, top: 680, bottom: 700 }
       query(m.container, '.lc-dp').getBoundingClientRect = () =>
-        ({ ...rect, x: rect.left, y: rect.top, width: 100, height: 20, toJSON: () => '' }) as DOMRect
+        ({ ...rect, x: rect.left, y: rect.top, width: 100, height: 20, toJSON: () => '' })
 
       await toggle(m)
       const seated = panel()!

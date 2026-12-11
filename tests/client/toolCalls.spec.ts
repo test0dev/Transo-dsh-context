@@ -2,8 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { describe, test } from 'vitest'
-import { sortToolCallRows, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf } from '../../src/client/toolCalls'
-import type { ToolCallRow } from '../../src/client/toolCalls'
+import { sortToolCallRows, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow } from '../../src/client/toolCalls'
 import type { RequestRecord, SurfaceNode } from '../../src/shared/types'
 
 const T0 = 1_700_000_000_000

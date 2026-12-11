@@ -7,13 +7,14 @@ import {
   type DayRange, type DayTotals, type OverviewCoverage, type OverviewRange, type OverviewSort,
   type TallyField, type TallyStat,
 } from '../overview'
-import { foldStateOf, retryBackfill, useOverviewDays, useOverviewPage, useOverviewProjects, useOverviewSummary, useOverviewTally } from '../overviewSource'
-import type { PartState } from '../overviewSource'
-import type { OverviewRange as HostRange, OverviewScope, OverviewSummary, BackfillSessionIssue } from '../../shared/types'
+import {
+  foldStateOf, retryBackfill, useOverviewDays, useOverviewPage, useOverviewProjects, useOverviewSummary,
+  useOverviewTally, type PartState,
+} from '../overviewSource'
+import type { OverviewRange as HostRange, OverviewScope, OverviewSummary, BackfillSessionIssue, SkillInfo } from '../../shared/types'
 import { openPluginSettings, openSessionVia, seatKeyOf, type ClientCtx } from '../services'
 import { readSkillCatalog } from '../skills'
 import type { ContextSettings } from '../settings'
-import type { SkillInfo } from '../../shared/types'
 import { daysBackOf, shiftDayKey } from '../../shared/days'
 import type { ViewKit } from '../viewkit'
 import { makeBalanceCapsule } from './balanceCapsule'
@@ -30,8 +31,7 @@ import { makeStatsTiming } from './statsTiming'
 import { makeOverviewCard, type OverviewCardRow } from './overviewCard'
 import { makeOverviewProjects } from './overviewProjects'
 import { makeOverviewSkills } from './overviewSkills'
-import { makeOverviewTally } from './overviewTally'
-import type { TallyCardKind } from './overviewTally'
+import { makeOverviewTally, type TallyCardKind } from './overviewTally'
 import { makeUpdatePill } from './updatePill'
 import { useLazyMount } from './useLazyMount'
 import { IconGauge, IconSettings } from '../primitives'
@@ -141,13 +141,7 @@ export function makeOverviewPanel(
     const summaryState = useOverviewSummary(summaryScope, true)
     const daysState = useOverviewDays(daysScope, true)
     const hostToday = daysState.data?.today ?? todayKey()
-    const pageState = useOverviewPage({
-      part: 'page',
-      scope: listScope,
-      sort,
-      page,
-      ...(pick === null ? {} : { pick }),
-    }, true)
+    const pageState = useOverviewPage({ part: 'page', scope: listScope, sort, page, ...(pick === null ? {} : { pick }) }, true)
     const skillsState = useOverviewTally({ part: 'tally', scope: tallyScope, tally: 'skills' }, bodyMounted)
     const toolsState = useOverviewTally({ part: 'tally', scope: tallyScope, tally: 'tools' }, bodyMounted)
     const cmdsState = useOverviewTally({ part: 'tally', scope: tallyScope, tally: 'cmds' }, bodyMounted)
@@ -255,7 +249,7 @@ export function makeOverviewPanel(
 
     return (
       <section
-        className={'lc-ov-page' + (busy ? ' lc-ov-busy' : '')}
+        className={`lc-ov-page${busy ? ' lc-ov-busy' : ''}`}
         aria-label={t('ov.title')}
         aria-busy={busy || undefined}
         {...zoneProps}
@@ -298,10 +292,10 @@ export function makeOverviewPanel(
                     <button
                       key={r}
                       type="button"
-                      className={'lc-gran-btn' + (custom === null && preset === r ? ' lc-gran-on' : '')}
+                      className={`lc-gran-btn${custom === null && preset === r ? ' lc-gran-on' : ''}`}
                       aria-pressed={custom === null && preset === r}
                       onClick={() => { pickPreset(r) }}
-                    >{t('ov.range.' + r)}</button>
+                    >{t(`ov.range.${r}`)}</button>
                   ))}
                 </div>
               </div>
@@ -330,7 +324,7 @@ export function makeOverviewPanel(
                     </div>
                     <div className="lc-stat lc-ov-kpi">
                       <span className="lc-stat-label">{t('stats.cacheHit')}</span>
-                      <span className="lc-stat-value">{summary === null || summary.cacheHit === null ? '—' : summary.cacheHit + '%'}</span>
+                      <span className="lc-stat-value">{summary === null || summary.cacheHit === null ? '—' : `${summary.cacheHit}%`}</span>
                       <span className="lc-stat-sub">{summary === null ? '—' : t('ov.kpi.sessionsSub', { n: summary.usageSessions })}</span>
                     </div>
                     <div className="lc-stat lc-ov-kpi">
@@ -358,10 +352,10 @@ export function makeOverviewPanel(
                             <button
                               key={m}
                               type="button"
-                              className={'lc-gran-btn' + (metric === m ? ' lc-gran-on' : '')}
+                              className={`lc-gran-btn${metric === m ? ' lc-gran-on' : ''}`}
                               aria-pressed={metric === m}
                               onClick={() => { setMetric(m) }}
-                            >{t('ov.heat.metric.' + m)}</button>
+                            >{t(`ov.heat.metric.${m}`)}</button>
                           ))}
                         </div>
                       </span>
@@ -428,7 +422,7 @@ export function makeOverviewPanel(
                         />
                         <StepPick
                           value={coverage}
-                          options={COVERAGE.map(c => ({ value: c, label: t('ov.cover.' + c) }))}
+                          options={COVERAGE.map(c => ({ value: c, label: t(`ov.cover.${c}`) }))}
                           ariaLabel={t('ov.cover.label')}
                           onChange={(next) => { setCoverage(next as OverviewCoverage) }}
                         />
@@ -437,10 +431,10 @@ export function makeOverviewPanel(
                             <button
                               key={s}
                               type="button"
-                              className={'lc-gran-btn' + (sort === s ? ' lc-gran-on' : '')}
+                              className={`lc-gran-btn${sort === s ? ' lc-gran-on' : ''}`}
                               aria-pressed={sort === s}
                               onClick={() => { setSort(s) }}
-                            >{t('ov.list.sort.' + s)}</button>
+                            >{t(`ov.list.sort.${s}`)}</button>
                           ))}
                         </div>
                       </div>
@@ -449,14 +443,14 @@ export function makeOverviewPanel(
                         <div className="lc-ov-groups" role="group" aria-label={t('ov.group.label')}>
                           <button
                             type="button"
-                            className={'lc-ov-chip' + (group === null ? ' lc-ov-chip-on' : '')}
+                            className={`lc-ov-chip${group === null ? ' lc-ov-chip-on' : ''}`}
                             onClick={() => { setGroup(null) }}
                           >{t('ov.group.all')}<span className="lc-ov-chip-n">{scopeTotal}</span></button>
                           {chips.map(c => (
                             <button
                               key={c.key}
                               type="button"
-                              className={'lc-ov-chip' + (group === c.key ? ' lc-ov-chip-on' : '')}
+                              className={`lc-ov-chip${group === c.key ? ' lc-ov-chip-on' : ''}`}
                               onClick={() => { setGroup(group === c.key ? null : c.key) }}
                             >{c.key === UNGROUPED_KEY ? t('ov.group.ungrouped') : c.key}<span className="lc-ov-chip-n">{c.count}</span></button>
                           ))}

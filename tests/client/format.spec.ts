@@ -487,10 +487,7 @@ describe('watchPlacement', () => {
 
   test('a disposerless mount is tolerated and still counted as mounted — later publishes never register a second copy', () => {
     const settings = createContextSettings()
-    const dispose = watchPlacement(settings, {
-      tab: () => undefined,
-      sidebar: () => undefined,
-    })
+    const dispose = watchPlacement(settings, { tab: () => {}, sidebar: () => {} })
     assert.doesNotThrow(() => { settings.set('defaultPlacement', 'tab') })
     assert.doesNotThrow(() => { dispose() })
 
@@ -498,8 +495,8 @@ describe('watchPlacement', () => {
     let tabs = 0
     let sidebars = 0
     watchPlacement(counted, {
-      tab: () => { tabs += 1; return undefined },
-      sidebar: () => { sidebars += 1; return undefined },
+      tab: () => { tabs += 1 },
+      sidebar: () => { sidebars += 1 },
     })
     assert.equal(tabs, 1)
     assert.equal(sidebars, 1)
@@ -622,7 +619,7 @@ const ctxWith = (services: Record<string, unknown>): ClientCtx =>
 describe('canOpenPathsOf / openPathVia', () => {
   const rpcConn = (routes: Record<string, () => unknown>, over: Record<string, unknown> = {}): Record<string, unknown> => ({
     isLoopback: true,
-    rpc: { call: (channel: string, endpoint: string) => Promise.resolve(routes[endpoint]?.()) },
+    rpc: { call: (_channel: string, endpoint: string) => Promise.resolve(routes[endpoint]?.()) },
     ...over,
   })
   const openable = (): Record<string, unknown> =>
@@ -887,7 +884,7 @@ describe('makeCommandPager', () => {
     const [route, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     assert.equal(route, COMMANDS_ROUTE)
     assert.equal(init.method, 'POST')
-    assert.deepEqual(JSON.parse(String(init.body)), { sessionId: 's1', beforeSeq: 12, limit: 7 })
+    assert.deepEqual(JSON.parse(init.body as string), { sessionId: 's1', beforeSeq: 12, limit: 7 })
   })
 
   test('the page size stays a host policy unless one is given', async () => {
@@ -901,7 +898,7 @@ describe('makeCommandPager', () => {
     assert.ok(pager !== undefined)
     await pager(3)
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    assert.deepEqual(JSON.parse(String(init.body)), { sessionId: 's1', beforeSeq: 3 })
+    assert.deepEqual(JSON.parse(init.body as string), { sessionId: 's1', beforeSeq: 3 })
   })
 
   test('the route\'s null answer stays null', async () => {

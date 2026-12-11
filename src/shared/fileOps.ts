@@ -25,7 +25,7 @@ export function kindOfTool(tool: string | undefined): FileOpRecord['kind'] | nul
 }
 
 export function kindOfCall(tool: string, args: Record<string, unknown> | null): FileOpRecord['kind'] | null {
-  if (tool === 'str_replace_editor') return args !== null && args.command === 'view' ? 'read' : 'write'
+  if (tool === 'str_replace_editor') return args?.command === 'view' ? 'read' : 'write'
   return kindOfTool(tool)
 }
 
@@ -60,10 +60,7 @@ export function linesOf(s: string): number {
 }
 
 function pairOf(added: unknown, removed: unknown): { added: number; removed: number } {
-  return {
-    added: typeof added === 'string' ? linesOf(added) : 0,
-    removed: typeof removed === 'string' ? linesOf(removed) : 0,
-  }
+  return { added: typeof added === 'string' ? linesOf(added) : 0, removed: typeof removed === 'string' ? linesOf(removed) : 0 }
 }
 
 function deltaOf(tool: string, args: Record<string, unknown>): { added: number; removed: number } {

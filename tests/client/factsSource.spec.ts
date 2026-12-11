@@ -213,7 +213,7 @@ describe('DetailStore over the facts protocol', () => {
     store.ensurePart('nodes', {})
     await until(() => windows.length === 1, 'the base window never fired')
     for (const window of [{ requestsTail: 3 }, { nodesTail: 4 }, { eventsTail: 5 }, { filesTail: 6 }, { commandsTail: 7 }, { spansTail: 8 }]) {
-      store.ensurePart('nodes', window as never)
+      store.ensurePart('nodes', window)
       await until(() => windows.length > 1, 'the changed window never fired')
     }
     assert.equal(windows.length, 7)
@@ -247,10 +247,7 @@ describe('DetailStore over the facts protocol', () => {
     const store = storeOf(async () => core(2), async (part) => {
       calls.push(part)
       if (part === 'nodes') {
-        return {
-          rev: 2,
-          parts: { nodes: { nodes: [{ seq: 2, cat: 'user', tokens: 1 }], archive: [], droppedNodes: 0 } },
-        }
+        return { rev: 2, parts: { nodes: { nodes: [{ seq: 2, cat: 'user', tokens: 1 }], archive: [], droppedNodes: 0 } } }
       }
       if (part === 'requests') return { rev: 2, parts: { requests: [{ seq: 2, time: T0, system: 1, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, total: 1 }] } }
       return { rev: 2, parts: {} }
@@ -664,7 +661,7 @@ describe('DetailStore over the facts protocol', () => {
     let legacyReads = 0
     const store = legacyStoreOf(async () => {
       coreCalls++
-      return emptyDetail(1) as never
+      return emptyDetail(1)
     }, async () => { legacyReads++; return emptyDetail(1) })
     store.subscribe(() => {})
     store.request(1)
@@ -803,7 +800,7 @@ describe('invalidation seam', () => {
 
   test('unsubscribe and reset stop delivery, including listeners changed mid-dispatch', () => {
     const seen: string[] = []
-    const second = (event: InvalidationEvent): void => { seen.push('second:' + event.kind) }
+    const second = (event: InvalidationEvent): void => { seen.push(`second:${event.kind}`) }
     const offFirst = subscribeInvalidations(() => {
       seen.push('first')
       offFirst()
@@ -815,7 +812,7 @@ describe('invalidation seam', () => {
       assert.deepEqual(seen, ['first', 'second:fleet'])
       invalidate('fleet')
       assert.deepEqual(seen, ['first', 'second:fleet'])
-      subscribeInvalidations(event => { seen.push('third:' + event.kind) })
+      subscribeInvalidations(event => { seen.push(`third:${event.kind}`) })
       resetInvalidations()
       invalidate('overview')
       assert.deepEqual(seen, ['first', 'second:fleet'])

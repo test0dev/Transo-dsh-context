@@ -88,7 +88,7 @@ async function boot(options: { queryThrows?: boolean | string } = {}): Promise<H
 async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{ ok: boolean; value?: Record<string, { head: Record<string, unknown>; asOfSeq?: number }>; error?: { code: string; message?: string } }> {
   if (!routes.has(HEADS_ROUTE)) await new Promise(resolve => setTimeout(resolve, 1))
   const route = routes.get(HEADS_ROUTE)
-  assert.ok(route !== undefined && route.fetch !== undefined, 'the heads route registered')
+  assert.ok(route?.fetch !== undefined, 'the heads route registered')
   const response = await route.fetch(new Request(`http://dsh.test${HEADS_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -198,7 +198,7 @@ describe('dsh-context heads route', () => {
       },
     })
     ctx.provide('sessionQuery', { listSessions: () => Promise.resolve(null) })
-    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => undefined })
+    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => {} })
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(plugin, noConfig)
@@ -244,7 +244,7 @@ async function bootDirect(options: DirectOptions = {}): Promise<{
     },
     ...(options.observeSession === undefined ? {} : { observeSession: options.observeSession }),
   })
-  ctx.provide('sessions', options.sessions ?? { get: () => undefined })
+  ctx.provide('sessions', options.sessions ?? { get: () => {} })
   ctx.provide('sessionProjections', {
     snapshot: (session: unknown, keys: Set<string>) => (options.snapshot === undefined ? undefined : options.snapshot(session, keys)),
   })
@@ -291,10 +291,7 @@ describe('dsh-context heads route per-id resolution', () => {
         asOfSeq: 9,
         facts: { id: 'cold-a', createdAt: 1 },
         signature: '',
-        values: {
-          contextTimeline: { ok: true, model: 'materialized' },
-          contextActivity: { days: {} },
-        },
+        values: { contextTimeline: { ok: true, model: 'materialized' }, contextActivity: { days: {} } },
       },
     }
     const harness = await bootDirect({
@@ -308,10 +305,7 @@ describe('dsh-context heads route per-id resolution', () => {
   })
   test('explicit ids resolve through sessionPersistence.stat without listing the corpus', async () => {
     const harness = await bootDirect({
-      persistence: statOf({ stat: [] }, {
-        'cold-a': { id: 'cold-a', ...STAT_HEADER },
-        'cold-b': { id: 'cold-b', ...STAT_HEADER },
-      }),
+      persistence: statOf({ stat: [] }, { 'cold-a': { id: 'cold-a', ...STAT_HEADER }, 'cold-b': { id: 'cold-b', ...STAT_HEADER } }),
     })
     const persistence = harness.routes.size
     assert.equal(persistence, 1)
@@ -398,7 +392,7 @@ describe('dsh-context heads route cold fallback', () => {
   test('a session with neither a live snapshot nor a cache row folds the durable head', async () => {
     const harness = await bootDirect({
       listed: [],
-      cached: () => undefined,
+      cached: () => {},
       observeSession: () => Promise.resolve(observationOf(HEAD_EVENTS)),
       cost: COST,
     })
@@ -413,19 +407,15 @@ describe('dsh-context heads route cold fallback', () => {
   test('an unreadable observation, a non-array event log and a rejecting observe drop only that id', async () => {
     const harness = await bootDirect({
       listed: [],
-      cached: () => undefined,
+      cached: () => {},
       observeSession: (id) => Promise.resolve(id === 'bad-shape' ? observationOf('junk') : observationOf(HEAD_EVENTS)),
     })
     assert.deepEqual((await callRoute(harness.routes, { ids: ['bad-shape'] })).value, {})
-    const rejecting = await bootDirect({
-      listed: [],
-      cached: () => undefined,
-      observeSession: () => Promise.reject(new Error('down')),
-    })
+    const rejecting = await bootDirect({ listed: [], cached: () => {}, observeSession: () => Promise.reject(new Error('down')) })
     assert.deepEqual((await callRoute(rejecting.routes, { ids: ['x'] })).value, {})
     const throwingGate = await bootDirect({
       listed: [],
-      cached: () => undefined,
+      cached: () => {},
       observeSession: () => Promise.resolve(observationOf(HEAD_EVENTS)),
       coldReads: { admit: () => { throw new Error('gate down') } },
     })
@@ -433,7 +423,7 @@ describe('dsh-context heads route cold fallback', () => {
   })
 
   test('an absent observe face never cold-reads', async () => {
-    const harness = await bootDirect({ listed: [], cached: () => undefined })
+    const harness = await bootDirect({ listed: [], cached: () => {} })
     assert.deepEqual((await callRoute(harness.routes, { ids: ['cold-none'] })).value, {})
   })
 
@@ -442,7 +432,7 @@ describe('dsh-context heads route cold fallback', () => {
       persistence: statOf({ stat: [] }, { 'cold-a': { id: 'cold-a', version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false } }),
       sessions: { get: () => ({ id: 'cold-a' }) },
       snapshot: () => ({ values: {} }),
-      cached: () => undefined,
+      cached: () => {},
       observeSession: () => Promise.resolve(observationOf(HEAD_EVENTS)),
     })
     const read = await callRoute(harness.routes, { ids: ['cold-a'] })
@@ -454,7 +444,7 @@ describe('dsh-context heads route cold fallback', () => {
       sessions: { get: () => ({ id: 'cold-b' }) },
       snapshot: () => { throw new Error('projection gone') },
       listed: [{ header: { id: 'cold-b', version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false } }],
-      cached: () => undefined,
+      cached: () => {},
       observeSession: () => Promise.resolve(observationOf([])),
     })
     const read = await callRoute(harness.routes, { ids: ['cold-b'] })
@@ -492,12 +482,10 @@ async function bootWithRoutes(): Promise<{
     },
   })
   const listed: { header: unknown }[] = []
-  ctx.provide('sessionQuery', {
-    listSessions: () => Promise.resolve(listed),
-  })
+  ctx.provide('sessionQuery', { listSessions: () => Promise.resolve(listed) })
   const cacheMode: { throws: boolean; empty: boolean; requested: string[]; values?: Record<string, unknown> } = { throws: false, empty: false, requested: [] }
   ctx.provide('sessionProjectionCache', {
-    cachedSnapshot: (header: unknown, keys: unknown) => {
+    cachedSnapshot: (_header: unknown, keys: unknown) => {
       if (cacheMode.throws) throw new Error('cache read failed')
       assert.ok((keys as Set<string>).has('contextActivity'))
       assert.ok((keys as Set<string>).has('contextTimeline'))
@@ -524,7 +512,7 @@ async function bootWithRoutes(): Promise<{
 
 async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{ ok: boolean; value?: Record<string, Record<string, unknown>>; error?: { code: string; message?: string }; revision?: string; unchanged?: boolean }> {
   const route = routes.get(SNAPSHOT_ROUTE)
-  assert.ok(route !== undefined && route.fetch !== undefined, 'the snapshot route registered')
+  assert.ok(route?.fetch !== undefined, 'the snapshot route registered')
   const response = await route.fetch(new Request(`http://dsh.test${SNAPSHOT_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -539,7 +527,7 @@ test('without the connection face the route never registers, and the watcher dis
   watchSnapshotRoute(probe.ctx)
   assertNoRoute(probe)
   probe.dispose()
-  assert.doesNotThrow(() => probe.dispose())
+  assert.doesNotThrow(() => { probe.dispose() })
 })
   test('serves a live session from the registry, honors the ids filter, and drops unknown ids', async () => {
     const { routes, createSession } = await bootWithRoutes()
@@ -644,7 +632,7 @@ test('without the connection face the route never registers, and the watcher dis
       },
     })
     ctx.provide('sessionQuery', { listSessions: () => Promise.reject(new Error('scan failed')) })
-    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => undefined })
+    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => {} })
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(plugin, noConfig)
@@ -687,7 +675,7 @@ test('without the connection face the route never registers, and the watcher dis
     const junk = await callRoute(routes, {})
     assert.deepEqual(junk.value?.['cold-session-id'], undefined, 'a junk cache block reads as absence')
 
-    listing = [null, { header: null }, { nope: true }, ...listing as unknown as { header: unknown }[]]
+    listing = [null, { header: null }, { nope: true }, ...listing as { header: unknown }[]]
     cacheResult = { asOfSeq: 5, values: { contextActivity: { days: {} } } }
     const hostileRows = await callRoute(routes, {})
     assert.equal(hostileRows.ok, true, 'null entries and headerless rows skip whole')
@@ -729,8 +717,8 @@ test('without the connection face the route never registers, and the watcher dis
       { header: { id: 'b', version: 4, createdAt: 2, cwd: '/tmp', isSeeded: false } },
     ]
     ctx.provide('sessionQuery', { listSessions: () => Promise.resolve(listed) })
-    ctx.provide('sessions', { get: () => undefined })
-    ctx.provide('sessionProjections', { snapshot: () => undefined })
+    ctx.provide('sessions', { get: () => {} })
+    ctx.provide('sessionProjections', { snapshot: () => {} })
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (header: { id: string }) => ({ asOfSeq: 5, values: { contextTimeline: { ok: true, model: header.id } } }),
     })
@@ -745,7 +733,7 @@ test('without the connection face the route never registers, and the watcher dis
     await new Promise(resolve => setTimeout(resolve, 2))
     const first = await callRoute(routes, {}) as { ok: boolean; value: Record<string, unknown>; revision?: string }
     assert.ok(typeof first.revision === 'string', 'a full reply carries its revision')
-    const revision = first.revision as string
+    const revision = first.revision
     const unchanged = await callRoute(routes, { revision }) as { ok: boolean; value: unknown; revision?: string; unchanged?: boolean }
     assert.deepEqual(unchanged, { ok: true, value: {}, revision, unchanged: true })
     const subset = await callRoute(routes, { revision, ids: ['a'] }) as { value: Record<string, unknown>; revision?: string }
@@ -772,9 +760,9 @@ test('without the connection face the route never registers, and the watcher dis
       },
     })
     ctx.provide('sessionQuery', { listSessions: () => Promise.resolve([]) })
-    ctx.provide('sessions', { get: () => undefined })
-    ctx.provide('sessionProjections', { snapshot: () => undefined })
-    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => undefined })
+    ctx.provide('sessions', { get: () => {} })
+    ctx.provide('sessionProjections', { snapshot: () => {} })
+    ctx.provide('sessionProjectionCache', { cachedSnapshot: () => {} })
     watchSnapshotRoute(ctx)
     await new Promise(resolve => setTimeout(resolve, 2))
     const first = await callRoute(routes, {}) as { revision?: string }
@@ -790,8 +778,6 @@ test('without the connection face the route never registers, and the watcher dis
     assert.equal(result.error?.code, 'dsh-context/bad-request')
   })
 })
-
-
 
 describe('snapshot ids cap', () => {
   test('an oversized ids list is refused rather than silently truncated', async () => {
@@ -877,7 +863,7 @@ describe('version route', () => {
     assert.deepEqual(mounted.route.methods, ['POST'])
     assert.equal(mounted.route.requestBody, 'buffered')
     assert.deepEqual(mounted.labels, ['dsh-context: version route'], 'the route carries its effect label')
-    const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
+    const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.deepEqual(await response.json(), {
       ok: true,
@@ -888,7 +874,7 @@ describe('version route', () => {
   test('the host-side compare marks a same-version registry read as no update', async () => {
     const mounted = mountableCtx()
     watchVersionChannel(mounted.ctx, serviceOf({ value: '0.82.2', ready: true, failed: false, checkedAt: 7 }))
-    const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
+    const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     const body = await response.json() as { value: Record<string, unknown> }
     assert.equal(body.value.updateAvailable, false)
   })
@@ -896,7 +882,7 @@ describe('version route', () => {
   test('answers without a latest version when the registry check is not ready', async () => {
     const mounted = mountableCtx()
     watchVersionChannel(mounted.ctx, serviceOf({ value: null, ready: false, failed: true, checkedAt: 5 }))
-    const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
+    const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     const body = await response.json() as { value: Record<string, unknown> }
     assert.deepEqual(body.value, { ready: false, failed: true, checkedAt: 5, current: '0.82.2', updateAvailable: null })
     assert.ok(!('latest' in body.value))
@@ -905,7 +891,7 @@ describe('version route', () => {
   test('answers a null current version when the host cannot name itself', async () => {
     const mounted = mountableCtx()
     watchVersionChannel(mounted.ctx, serviceOf({ value: '0.91.0', ready: true, failed: false, checkedAt: 3 }, null))
-    const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
+    const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     const body = await response.json() as { value: Record<string, unknown> }
     assert.equal(body.value.current, null)
     assert.equal(body.value.latest, '0.91.0')
@@ -914,19 +900,13 @@ describe('version route', () => {
 
   test('isolates a throwing service behind the internal error reply', async () => {
     const mounted = mountableCtx()
-    const thrown = {
-      ...serviceOf(),
-      version: () => Promise.reject(new Error('boom')),
-    }
+    const thrown = { ...serviceOf(), version: () => Promise.reject(new Error('boom')) }
     watchVersionChannel(mounted.ctx, thrown)
-    const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
-    assert.deepEqual(await response.json(), {
-      ok: false,
-      error: { code: 'gateway/internal', message: 'boom' },
-    })
+    const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
+    assert.deepEqual(await response.json(), { ok: false, error: { code: 'gateway/internal', message: 'boom' } })
     const plain = mountableCtx()
     watchVersionChannel(plain.ctx, { ...serviceOf(), version: () => Promise.reject('plain failure') })
-    const plainResponse = await plain.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
+    const plainResponse = await plain.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     const plainBody = await plainResponse.json() as { error: Record<string, unknown> }
     assert.equal(plainBody.error.message, 'plain failure')
   })
@@ -939,7 +919,7 @@ describe('version route', () => {
       mountableCtx({ throwOnRegister: true }),
     ]
     for (const mounted of inert) {
-      assert.doesNotThrow(() => watchVersionChannel(mounted.ctx, serviceOf()))
+      assert.doesNotThrow(() => { watchVersionChannel(mounted.ctx, serviceOf()) })
       assert.equal(mounted.route.path, undefined)
       assert.equal(mounted.route.fetch, undefined)
     }

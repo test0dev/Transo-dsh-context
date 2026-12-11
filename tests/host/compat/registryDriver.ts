@@ -56,10 +56,7 @@ export class RegistryDriver {
       throw new RegistryViolationError(`stateVersion must be a non-negative integer, got ${String(definition.stateVersion)}`)
     }
     const rawWire = definition.wire
-    const wire = rawWire === undefined ? undefined : {
-      viewSchema: rawWire.viewSchema,
-      view: (state: unknown) => rawWire.view(state),
-    }
+    const wire = rawWire === undefined ? undefined : { viewSchema: rawWire.viewSchema, view: (state: unknown) => rawWire.view(state) }
     const def: ErasedDefinition = {
       key: definition.key,
       stateSchema: definition.stateSchema,
@@ -132,7 +129,7 @@ export class RegistryDriver {
         cells.set(session, cell)
       }
       this.advanceCell(def, cell, session.events, session.seq - 1)
-      rows[def.key] = { ver: def.stateVersion, seq: cell.observedSeq, val: structuredClone(cell.state) as unknown }
+      rows[def.key] = { ver: def.stateVersion, seq: cell.observedSeq, val: structuredClone(cell.state) }
     }
     return rows
   }

@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { Context } from '@deepseek-ai/cordis'
 import { watchOverviewRoute, OVERVIEW_ROUTE } from '../../../src/host/overview'
-import { buildRows as buildRowsOf } from '../../../src/host/overviewCorpus'
+import { buildRows as buildRowsOf, type HostSession } from '../../../src/host/overviewCorpus'
 import type { BackfillHandle } from '../../../src/host/backfill'
 import type { CachedSession, DurableIdentity, OverviewCache, StatHost } from '../../../src/host/overviewCache'
-import type { HostSession } from '../../../src/host/overviewCorpus'
 import type { CostSource } from '../../../src/host/cost'
 import { asRecord } from '../../../src/shared/decode'
 import { billedParts, RING_ORDER } from '../../../src/shared/categories'
@@ -52,7 +51,7 @@ interface FakeOverviewCache extends OverviewCache {
 export interface Harness {
   ctx: Context
   routes: Map<string, RouteBox>
-  dispose: () => void
+  dispose: () => Promise<void>
   warm: () => Promise<void>
   cache: FakeOverviewCache
   calls: { list: number; snapshot: string[]; cached: string[] }
@@ -373,12 +372,7 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
   const ctx = new Context()
   const routes = new Map<string, RouteBox>()
   const calls = { list: 0, snapshot: [] as string[], cached: [] as string[] }
-  const cacheMode = {
-    throwCached: false,
-    throwSnapshot: false,
-    values: options.values ?? {},
-    liveValues: options.liveValues ?? {},
-  }
+  const cacheMode = { throwCached: false, throwSnapshot: false, values: options.values ?? {}, liveValues: options.liveValues ?? {} }
   const state: Harness['state'] = {
     records: options.records ?? [],
     liveSeq: options.liveSeq ?? {},
@@ -422,7 +416,7 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
       if (cacheMode.throwCached) throw new Error('cache read failed')
       const id = typeof header?.id === 'string' ? header.id : ''
       calls.cached.push(id)
-      if (options.cacheUndefined === true) return undefined
+      if (options.cacheUndefined === true) return
       return { asOfSeq: 5, values: cacheMode.values[id] ?? {} }
     },
   })
@@ -441,7 +435,7 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
     snapshot: (session: unknown) => {
       if (cacheMode.throwSnapshot) throw new Error('snapshot read failed')
       const id = asRecord(session)?.id
-      if (typeof id !== 'string') return undefined
+      if (typeof id !== 'string') return
       calls.snapshot.push(id)
       return { asOfSeq: 1, values: cacheMode.liveValues[id] ?? {} }
     },
@@ -470,16 +464,7 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
       await new Promise(resolve => setTimeout(resolve, 1))
     }
     assert.ok(routes.has(OVERVIEW_ROUTE), 'the overview route registered')
-    return {
-      ctx,
-      routes,
-      dispose,
-      warm: (dispose as unknown as { warm: () => Promise<void> }).warm,
-      cache: cache as FakeOverviewCache,
-      calls,
-      cacheMode,
-      state,
-    }
+    return { ctx, routes, dispose, warm: () => dispose.warm(), cache: cache as FakeOverviewCache, calls, cacheMode, state }
   })()
 }
 
@@ -498,7 +483,7 @@ function withWideRange(body: unknown): unknown {
 
 export async function call(harness: Harness, body: unknown): Promise<CallResult> {
   const route = harness.routes.get(OVERVIEW_ROUTE)
-  assert.ok(route !== undefined && route.fetch !== undefined)
+  assert.ok(route?.fetch !== undefined)
   const payload = withWideRange(body)
   const response = await route.fetch(new Request(`http://dsh.test${OVERVIEW_ROUTE}`, {
     method: 'POST',
@@ -583,4 +568,3 @@ function usageTotalsOf(usage: SessionCostUsage): TokenUsage {
 export function sortedParts(parts: readonly { key: string; value: number }[]): { key: string; value: number }[] {
   return [...parts].sort((left, right) => RING_ORDER.indexOf(left.key) - RING_ORDER.indexOf(right.key))
 }
-
