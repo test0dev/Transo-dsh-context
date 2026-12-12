@@ -157,6 +157,10 @@ dsh plugin --profile web update dsh-context@latest
 
 选择 **当前** 或任一保留的步骤，即可浏览该请求由哪些内容组成：七个可折叠类别可展开为逐项列表，每项都显示 Token 开销；每项还可再次展开，查看其**实际内容**——系统提示词、每个工具的 JSON schema、消息文本、推理内容、工具参数和工具输出。技能内容（可用技能目录、`/skill` 调用和 `skill` 工具加载）有独立的 **Skill Injections** 类别，因此隐蔽技能的上下文占用不会藏在注入上下文或工具结果类别中。
 
+- **系统提示词分块视图** — 展开系统提示词类别，当前生效的完整提示词即以文档形式呈现：每个段落右上角有序号角标，正文按 Markdown 渲染；发生更新的段落左侧显示逐行增删（旧行 − 与新行 + 相邻，未改行保持原位），原始与 Markdown 共用同一行轨，复制内容与所见一致：
+
+![系统提示词分块视图：段落序号角标与逐行增删](https://cdn.jsdelivr.net/gh/bowenliang123/dsh-context@main/docs/context-browser-system-prompt.png)
+
 - **每种工具由谁提供** — 每行工具定义都带有尽力识别的来源标签：`tool-*` 表示一方软件包，`dsh-*` 表示功能软件包，`mcp:<server>` 表示代理，或显示由 `tools.register()` 实时监控的确切插件。可按**大小 / 名称**排序，并通过每个类别各自的可搜索字段进行筛选：
 
 ![Tool schemas with source chips, filter, and sort](https://cdn.jsdelivr.net/gh/bowenliang123/dsh-context@main/docs/context-browser-tools.png)
@@ -240,7 +244,7 @@ dsh plugin --profile web update dsh-context@latest
 
 ## ⚙️ 设置
 
-**Context** 偏好设置卡片保存此插件的用户级设置——**上下文面板入口**（**Context** 会话标签页、右侧 Sidebar 面板、两者，或隐藏——隐藏后回复行的跳转按钮也随之隐藏）、**Fleet** 标签页自身的显示 / 隐藏开关（不受上下文面板入口影响）、会话面板中**上下文卡片**的显示 / 隐藏开关（关闭后整个卡片都不在会话面板中显示；回复行跳转、Tab 与 `/context` 不受影响）、**上下文洞察**页面的默认时间范围（今天 / 近 7 天 / 近 30 天，默认近 30 天；在页面上点击时间范围预设会写回此项）、时间线粒度（Step/Turn）、时间线模式（Total/Delta）、时间线自动总览阈值、Context Browser 对比基线、工具和 File Activity 排序，以及上下文洞察的显示 / 隐藏开关。该卡片位于 **Plugins** 页面：侧边栏的 **Plugins** 入口 → **dsh-context** 插件包页面 → **Configuration** 区域（卡片由该入口的实时 Config 表单提供）。**余额来源** 设置决定胶囊显示 **DeepSeek账号余额** 还是 **DeepSeek API余额**（默认账号）；不可读取的来源不显示。
+**Context** 偏好设置卡片保存此插件的用户级设置——**上下文面板入口**（**Context** 会话标签页、右侧 Sidebar 面板、两者，或隐藏——隐藏后回复行的跳转按钮也随之隐藏）、**Fleet** 标签页自身的显示 / 隐藏开关（不受上下文面板入口影响）、会话面板中**上下文卡片**的显示 / 隐藏开关（关闭后整个卡片都不在会话面板中显示；回复行跳转、Tab 与 `/context` 不受影响）、**上下文洞察**页面的默认时间范围（今天 / 近 7 天 / 近 30 天，默认近 30 天；在页面上点击时间范围预设会写回此项）、时间线粒度（Step/Turn）、时间线模式（Total/Delta）、时间线右轴指标（耗时 / 输出速度 / 缓存命中率 / 空白，默认耗时）、时间线自动总览阈值、Context Browser 对比基线、工具和 File Activity 排序，以及上下文洞察的显示 / 隐藏开关。该卡片位于 **Plugins** 页面：侧边栏的 **Plugins** 入口 → **dsh-context** 插件包页面 → **Configuration** 区域（卡片由该入口的实时 Config 表单提供）。**余额来源** 设置决定胶囊显示 **DeepSeek账号余额** 还是 **DeepSeek API余额**（默认账号）；不可读取的来源不显示。
 
 **System Prompt · Prefix / Suffix** 行用于填写自由文本，并将其拼接到每个会话系统提示词的最前面 / 最后面，对所有 Agent（包括子 Agent）生效——它们是随 Harness 自身提示词组装流程一同应用的部署级角色设定或行为规则。修改从下一轮开始生效；将某行留空即可停用对应设置。
 
