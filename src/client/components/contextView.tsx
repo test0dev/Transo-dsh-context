@@ -458,8 +458,9 @@ export function makeContextView(
         setCommandReveal(n => n + 1)
         return
       }
-      if (target === 'tools' || target === 'skills') {
-        setCatFocus({ cat: target === 'tools' ? 'tool' : 'skill' })
+      const cat = typeof target === 'object' ? target.cat : target === 'tools' ? 'tool' : target === 'skills' ? 'skill' : null
+      if (cat !== null) {
+        setCatFocus({ cat })
         revealCard(rootRef.current, '.lc-col-browser')
         return
       }
@@ -965,9 +966,8 @@ export function makeContextView(
 
         <div className="lc-cols" ref={toolCallsRef}>
           {toolCallsMounted ? (
-            <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests}
-              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined} onLocate={revealNodeAt}
-              state={source.detailState} onRetry={source.retryDetail} />
+            <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests} onRetry={source.retryDetail}
+              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined} onLocate={revealNodeAt} state={source.detailState} />
           ) : <Skeletons.Tools />}
         </div>
         {inSidebar ? (
