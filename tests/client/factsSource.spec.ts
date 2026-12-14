@@ -216,7 +216,6 @@ describe('DetailStore over the facts protocol', () => {
       store.ensurePart('nodes', window)
       await until(() => windows.length > 1, 'the changed window never fired')
     }
-    assert.equal(windows.length, 7)
     assert.deepEqual(windows, [{}, { requestsTail: 3 }, { nodesTail: 4 }, { eventsTail: 5 }, { filesTail: 6 }, { commandsTail: 7 }, { spansTail: 8 }])
     store.release()
   })
@@ -786,12 +785,7 @@ describe('invalidation seam', () => {
       invalidate('sessions', { revision: 4 })
       invalidate('heads', { sessionId: 's1' })
       invalidate('pricing', { sessionId: 's1', revision: 2 })
-      assert.deepEqual(seen, [
-        { kind: 'overview' },
-        { kind: 'sessions', revision: 4 },
-        { kind: 'heads', sessionId: 's1' },
-        { kind: 'pricing', sessionId: 's1', revision: 2 },
-      ])
+      assert.deepEqual(seen, [{ kind: 'overview' }, { kind: 'sessions', revision: 4 }, { kind: 'heads', sessionId: 's1' }, { kind: 'pricing', sessionId: 's1', revision: 2 }])
     } finally {
       off()
       resetInvalidations()

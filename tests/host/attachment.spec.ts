@@ -46,10 +46,7 @@ const ALIAS = '/home/me/.dsh/attachments/v1/files/a3/a3f0/report.md'
 
 describe('referencedAttachmentOf', () => {
   test('finds the block citing the id at every real citation site', () => {
-    assert.deepEqual(
-      referencedAttachmentOf([USER_EVENT], 'sha256:f1'),
-      { kind: 'file', attachmentId: 'sha256:f1', name: 'report.md', bytes: 47320 },
-    )
+    assert.deepEqual(referencedAttachmentOf([USER_EVENT], 'sha256:f1'), { kind: 'file', attachmentId: 'sha256:f1', name: 'report.md', bytes: 47320 })
     assert.deepEqual(
       referencedAttachmentOf([
         { type: 'tool/result', seq: 2, time: 2, data: { message: { content: [{ type: 'image', attachment: { attachmentId: 'sha256:i9', width: 1, height: 1 } }] } } },
@@ -81,10 +78,7 @@ describe('referencedAttachmentOf', () => {
     assert.equal(referencedAttachmentOf([{ type: 'user/message', data: deep }], 'sha256:deep'), null)
     const hostile = new Proxy({}, { ownKeys() { throw new Error('hostile payload') } })
     assert.equal(referencedAttachmentOf([{ type: 'x', data: hostile }], 'sha256:f1'), null)
-    assert.deepEqual(
-      referencedAttachmentOf([{ type: 'x', data: hostile }, USER_EVENT], 'sha256:f1'),
-      { kind: 'file', attachmentId: 'sha256:f1', name: 'report.md', bytes: 47320 },
-    )
+    assert.deepEqual(referencedAttachmentOf([{ type: 'x', data: hostile }, USER_EVENT], 'sha256:f1'), { kind: 'file', attachmentId: 'sha256:f1', name: 'report.md', bytes: 47320 })
     assert.equal(referencedAttachmentOf([USER_EVENT], 'sha256:other'), null)
     assert.equal(referencedAttachmentOf([], 'sha256:f1'), null)
     assert.equal(
@@ -339,7 +333,6 @@ describe('attachment previews sweeper', () => {
       sweeper.schedule(previews)
       sweeper.schedule(previews)
       await new Promise(resolve => setTimeout(resolve, 30))
-      assert.ok(true, 'a debounced sweep neither throws nor double-runs')
       sweeper.dispose()
       sweeper.schedule(previews)
       await new Promise(resolve => setTimeout(resolve, 20))
@@ -393,7 +386,6 @@ describe('createToolAttribution', () => {
       apply(sub) {
         const probe = sub as unknown as ProbeContext
         assert.equal(probe.bench.value, 1, 'a non-tools read leaves attribution untouched')
-        assert.equal(probe.bench.value, 1, 'a repeated non-tools read leaves attribution untouched')
       },
     })
     assert.equal(attribution.ownerOf('grep'), '@deepseek-ai/dsh-tool-fs-search')

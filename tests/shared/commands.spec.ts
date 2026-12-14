@@ -27,14 +27,7 @@ describe('commandArgsOf', () => {
       run_in_background: true,
       sandbox_permissions: 'full',
     }), 4096)
-    assert.deepEqual(parsed, {
-      cmd: 'git status',
-      description: 'check the tree',
-      cwd: '/repo',
-      timeoutMs: 5000,
-      background: true,
-      sandbox: 'full',
-    })
+    assert.deepEqual(parsed, { cmd: 'git status', description: 'check the tree', cwd: '/repo', timeoutMs: 5000, background: true, sandbox: 'full' })
     const code = commandArgsOf('run_code', JSON.stringify({ code: 'const x = 1', description: 'compute' }), 4096)
     assert.deepEqual(code, { cmd: 'const x = 1', description: 'compute' })
     const ptc = commandArgsOf('bash', { command: 'ls', description: 'list' }, 4096)
@@ -393,15 +386,9 @@ describe('display shaping', () => {
   })
 
   test('programsOfCommand counts PowerShell pipelines, call operators and literal assignments', () => {
-    assert.deepEqual(
-      programsOfCommand('Get-ChildItem | Select-Object Name; Get-ChildItem -File', 'pwsh'),
-      ['Get-ChildItem', 'Select-Object', 'Get-ChildItem'],
-    )
+    assert.deepEqual(programsOfCommand('Get-ChildItem | Select-Object Name; Get-ChildItem -File', 'pwsh'), ['Get-ChildItem', 'Select-Object', 'Get-ChildItem'])
     assert.deepEqual(programsOfCommand('$exe = "git"; & $exe status; & $exe diff', 'pwsh'), ['git', 'git'])
-    assert.deepEqual(
-      programsOfCommand('& "C:\\Tools\\git.exe" status && & "C:\\Tools\\git.exe" diff', 'pwsh'),
-      ['git', 'git'],
-    )
+    assert.deepEqual(programsOfCommand('& "C:\\Tools\\git.exe" status && & "C:\\Tools\\git.exe" diff', 'pwsh'), ['git', 'git'])
     assert.deepEqual(programsOfCommand('"Get-Item | Select-Object"; Get-Item x', 'pwsh'), ['pwsh', 'Get-Item'])
   })
 
@@ -466,11 +453,7 @@ describe('opsOfCall — one op per settled call', () => {
       argsRaw: JSON.stringify({ file_path: 'src/a.ts', offset: 10, limit: 50 }),
       meta: { path: 'src/a.ts', offset: 10, lines: [{ number: 10 }, { number: 11 }], totalLines: 99 },
     })
-    assert.deepEqual(ops, [{
-      seq: 7, time: at(7), tool: 'read', kind: 'read', err: false,
-      added: 0, removed: 0, path: 'src/a.ts',
-      read: { start: 10, count: 2 },
-    }])
+    assert.deepEqual(ops, [{ seq: 7, time: at(7), tool: 'read', kind: 'read', err: false, added: 0, removed: 0, path: 'src/a.ts', read: { start: 10, count: 2 } }])
     const [est] = opsOfCall({ seq: 1, tool: 'read', argsRaw: JSON.stringify({ file_path: 'a.ts', limit: 12.9 }) })
     assert.deepEqual(est.read, { count: 12, est: true })
     const [unbounded] = opsOfCall({ seq: 1, tool: 'read', argsRaw: JSON.stringify({ file_path: 'a.ts' }) })

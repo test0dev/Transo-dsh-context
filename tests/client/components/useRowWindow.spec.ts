@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { act, createElement as h, useRef, type ReactElement } from 'react'
 import { describe, test, vi } from 'vitest'
 import { ROW_WINDOW_OVERSCAN, rowWindowFor, type SurfaceWindow, type SurfaceWindowOptions } from '../../../src/client/components/useRowWindow'
-import { ControlledResizeObserver, mount, query, queryAll, until } from '../helpers/kit'
+import { assertElementAttribute, ControlledResizeObserver, assertElementCount, assertElementMissing, mount, query, queryAll, until } from '../helpers/kit'
 import { estimateAt, numbers, pinBox, pinListAt, Probe, scrollBy, sizeOf } from './useRowWindowHarness'
 import { restoreLayout, stubClientSizes, stubListRect } from '../helpers/layout'
 import { useElementSize, useScrollMetrics } from '../../../src/client/components/useElementMetrics'
@@ -40,7 +40,7 @@ describe('useSurfaceWindow — estimated windows', () => {
       await scrollBy(el, 0)
       assert.equal(el.dataset.enabled, 'true')
       assert.deepEqual(numbers(el), { from: 0, to: 9, top: 0, bottom: (50 - 10) * 20 })
-      assert.equal(queryAll(el, '[data-row]').length, 10)
+      assertElementCount(el, '[data-row]', 10)
       await scrollBy(el, 200)
       assert.deepEqual(numbers(el), { from: 6, to: 19, top: 120, bottom: (50 - 20) * 20 })
       await until(() => query(el, '[data-row="row-6"]') !== null, 'the window follows the scroll')
@@ -466,12 +466,12 @@ describe('useElementSize', () => {
     stubClientSizes({ 'size-probe': { width: 120, height: 40 } })
     try {
       const m = await mount(h(SizeProbe, {}))
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-w'), '120')
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-h'), '40')
+      assertElementAttribute(m.container, '.size-probe', 'data-w', '120')
+      assertElementAttribute(m.container, '.size-probe', 'data-h', '40')
       await m.update(h(SizeProbe, { enabled: false }))
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-w'), '0')
+      assertElementAttribute(m.container, '.size-probe', 'data-w', '0')
       await m.update(h(SizeProbe, { enabled: true }))
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-w'), '120')
+      assertElementAttribute(m.container, '.size-probe', 'data-w', '120')
       await m.unmount()
     } finally {
       restoreLayout()
@@ -492,8 +492,8 @@ describe('useElementSize', () => {
       assert.equal(el.getAttribute('data-w'), '200')
       el.style.padding = '5px 10px'
       await act(async () => { observers[0]([], {} as ResizeObserver) })
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-w'), '180')
-      assert.equal(query(m.container, '.size-probe').getAttribute('data-h'), '90')
+      assertElementAttribute(m.container, '.size-probe', 'data-w', '180')
+      assertElementAttribute(m.container, '.size-probe', 'data-h', '90')
       await m.unmount()
     } finally {
       vi.unstubAllGlobals()
@@ -518,7 +518,7 @@ describe('useScrollMetrics', () => {
       await act(async () => { for (const frame of frames.splice(0)) frame(0) })
       assert.equal(el.getAttribute('data-top'), '75')
       await m.update(h(ScrollProbe, { enabled: false }))
-      assert.equal(query(m.container, '.scroll-probe').getAttribute('data-top'), '0')
+      assertElementAttribute(m.container, '.scroll-probe', 'data-top', '0')
       await m.unmount()
     } finally {
       vi.unstubAllGlobals()
@@ -592,13 +592,13 @@ function stubObserver(): { records: ObserverRecord[]; restore: () => void } {
 describe('useLazyMount', () => {
   test('mounts immediately without an observer or when forced, never observing', async () => {
     const immediate = await mount(h(Probe, {}))
-    assert.equal(query(immediate.container, '[data-mounted]')?.getAttribute('data-mounted'), 'yes')
+    assertElementAttribute(immediate.container, '[data-mounted]', 'data-mounted', 'yes')
     await immediate.unmount()
 
     const observer = stubObserver()
     try {
       const forced = await mount(h(Probe, { force: true }))
-      assert.equal(query(forced.container, '[data-mounted]')?.getAttribute('data-mounted'), 'yes')
+      assertElementAttribute(forced.container, '[data-mounted]', 'data-mounted', 'yes')
       await forced.unmount()
       assert.equal(observer.records.length, 0)
     } finally {
@@ -633,17 +633,17 @@ describe('useLazyMount', () => {
     vi.stubGlobal('cancelIdleCallback', cancel)
     try {
       const m = await mount(h(Probe, {}))
-      assert.equal(query(m.container, '[data-mounted]')?.getAttribute('data-mounted'), 'no')
+      assertElementAttribute(m.container, '[data-mounted]', 'data-mounted', 'no')
       assert.equal(observer.records.length, 1)
       const entry = { isIntersecting: false } as IntersectionObserverEntry
       await act(async () => { observer.records[0].callback([entry], {} as IntersectionObserver) })
-      assert.equal(query(m.container, '[data-mounted]')?.getAttribute('data-mounted'), 'no')
+      assertElementAttribute(m.container, '[data-mounted]', 'data-mounted', 'no')
       await act(async () => {
         observer.records[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
       })
       assert.equal(idle.length, 1)
       await act(async () => { idle[0]() })
-      assert.equal(query(m.container, '[data-mounted]')?.getAttribute('data-mounted'), 'yes')
+      assertElementAttribute(m.container, '[data-mounted]', 'data-mounted', 'yes')
       await act(async () => {
         observer.records[0].callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
       })
@@ -677,7 +677,7 @@ describe('useLazyMount', () => {
       assert.equal(observer.records.length, 1)
       await m.unmount()
       const missing = await mount(h(Probe, { attachRef: false }))
-      assert.equal(query(missing.container, '[data-mounted]')?.getAttribute('data-mounted'), 'no')
+      assertElementAttribute(missing.container, '[data-mounted]', 'data-mounted', 'no')
       await missing.unmount()
     } finally {
       observer.restore()
@@ -756,7 +756,7 @@ describe('useConversationSurface', () => {
     await unattached.unmount()
 
     const bare = await mount(h(Probe, {}))
-    assert.equal(bare.container.querySelector('[data-conversation-scroll]'), null)
+    assertElementMissing(bare.container, '[data-conversation-scroll]')
     await bare.unmount()
   })
 })

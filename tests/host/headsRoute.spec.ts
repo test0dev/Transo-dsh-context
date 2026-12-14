@@ -85,7 +85,11 @@ async function boot(options: { queryThrows?: boolean | string } = {}): Promise<H
   }
 }
 
-async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{ ok: boolean; value?: Record<string, { head: Record<string, unknown>; asOfSeq?: number }>; error?: { code: string; message?: string } }> {
+async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{
+  ok: boolean
+  value?: Record<string, { head: Record<string, unknown>; asOfSeq?: number }>
+  error?: { code: string; message?: string }
+}> {
   if (!routes.has(HEADS_ROUTE)) await new Promise(resolve => setTimeout(resolve, 1))
   const route = routes.get(HEADS_ROUTE)
   assert.ok(route?.fetch !== undefined, 'the heads route registered')
@@ -429,7 +433,7 @@ describe('dsh-context heads route cold fallback', () => {
     })
     const read = await callRoute(harness.routes, { ids: ['cold-fold'] })
     const picked = read.value?.['cold-fold']
-    assert.ok(picked !== undefined)
+    assert.ok(picked !== undefined, 'the cold fold entry is served')
     assert.equal(picked.head.ok, true)
     assert.equal(picked.asOfSeq, 1)
     assert.deepEqual(picked.head.costRead, { usd: 0.5, ready: true })
@@ -545,7 +549,13 @@ async function bootWithRoutes(options: { noColdFaces?: boolean } = {}): Promise<
   }
 }
 
-async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{ ok: boolean; value?: Record<string, Record<string, unknown>>; error?: { code: string; message?: string }; revision?: string; unchanged?: boolean }> {
+async function callRoute(routes: Map<string, RouteBox>, body: unknown): Promise<{
+  ok: boolean
+  value?: Record<string, Record<string, unknown>>
+  error?: { code: string; message?: string }
+  revision?: string
+  unchanged?: boolean
+}> {
   const route = routes.get(SNAPSHOT_ROUTE)
   assert.ok(route?.fetch !== undefined, 'the snapshot route registered')
   const response = await route.fetch(new Request(`http://dsh.test${SNAPSHOT_ROUTE}`, {
@@ -908,10 +918,7 @@ describe('version route', () => {
     assert.deepEqual(mounted.labels, ['dsh-context: version route'], 'the route carries its effect label')
     const response = await mounted.route.fetch!(new Request(`http://dsh.test${VERSION_ROUTE}`, { method: 'POST' }))
     assert.equal(response.headers.get('cache-control'), 'no-store')
-    assert.deepEqual(await response.json(), {
-      ok: true,
-      value: { ready: true, failed: false, checkedAt: 7, current: '0.82.2', updateAvailable: true, latest: '0.84.0' },
-    })
+    assert.deepEqual(await response.json(), { ok: true, value: { ready: true, failed: false, checkedAt: 7, current: '0.82.2', updateAvailable: true, latest: '0.84.0' } })
   })
 
   test('the host-side compare marks a same-version registry read as no update', async () => {

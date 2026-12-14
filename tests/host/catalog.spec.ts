@@ -151,7 +151,6 @@ describe('catalog service', () => {
     const read = await rejected.prices()
     assert.equal(read.ready, false)
     assert.equal(read.failed, true)
-    assert.equal(read.ready, false)
   })
 
   test('dispose stops later reads from serving a book', async () => {
@@ -401,10 +400,7 @@ describe('catalog price cache', () => {
   })
 
   test('the price book path follows DSH_HOME and falls back to the home directory', () => {
-    assert.equal(
-      priceBookPath({ DSH_HOME: join('custom', 'dsh') }, join('home', 'u')),
-      join('custom', 'dsh', 'storages', 'dsh-context', PRICE_BOOK_FILE),
-    )
+    assert.equal(priceBookPath({ DSH_HOME: join('custom', 'dsh') }, join('home', 'u')), join('custom', 'dsh', 'storages', 'dsh-context', PRICE_BOOK_FILE))
     assert.equal(priceBookPath({}, join('home', 'u')), join('home', 'u', '.dsh', 'storages', 'dsh-context', PRICE_BOOK_FILE))
     assert.equal(priceBookPath({ DSH_HOME: '   ' }, join('home', 'u')), join('home', 'u', '.dsh', 'storages', 'dsh-context', PRICE_BOOK_FILE))
   })
@@ -453,9 +449,10 @@ describe('priceSourceOf', () => {
   })
 
   test('a model without a cost record is dropped, and absent numbers are omitted', () => {
-    assert.deepEqual(priceSourceOf({
-      p: { models: { broken: null, bare: { cost: {} }, partial: { cost: { cache_read: 1 } } } },
-    }), { p: { models: { bare: { cost: {} }, partial: { cost: { cache_read: 1 } } } } })
+    assert.deepEqual(
+      priceSourceOf({ p: { models: { broken: null, bare: { cost: {} }, partial: { cost: { cache_read: 1 } } } } }),
+      { p: { models: { bare: { cost: {} }, partial: { cost: { cache_read: 1 } } } } },
+    )
   })
 
   test('the pruned source rebuilds the same price book as the payload', () => {
