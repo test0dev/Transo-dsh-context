@@ -332,7 +332,9 @@ describe('ContextSection', () => {
     await hover(second)
     assertElementText(tip, '.lc-bar-tip-head', 'Turn 0 · Step 0')
     assertElementText(tip, '.lc-bar-tip-fig', 'Δ -50')
-    assertElementCount(tip, '.lc-bar-tip-row', 0)
+    const drops = queryAll(tip, '.lc-bar-tip-row')
+    assert.deepEqual(drops.map(row => textOfElement(row, '.lc-bar-tip-row-label')), ['User Messages', 'Assistant Messages', 'Tool Results'])
+    assert.deepEqual(drops.map(row => textOfElement(row, '.lc-bar-tip-row-value')), ['-10', '-10', '-30'])
     assert.ok(query(tip, '.lc-bar-tip-fig').classList.contains('lc-bar-tip-fig-down'))
     await m.update(h(Section, {
       sessionId: 's1',
@@ -386,7 +388,10 @@ describe('ContextSection', () => {
         brief: [{
           seq: 3,
           opener: { seq: 1, cat: 'user', text: 'Open the turn' },
-          inputs: [{ seq: 2, cat: 'tool', tag: 'read', text: 'src/a.ts' }],
+          inputs: [
+            { seq: 2, cat: 'tool', tag: 'read', text: 'src/a.ts' },
+            { seq: 3, cat: 'inject', form: 'notice', text: 'Injected note' },
+          ],
           response: { seq: 3, cat: 'assistant', text: 'Done' },
         }],
       },
@@ -395,10 +400,10 @@ describe('ContextSection', () => {
     await flush()
     await hover(queryAll(m.container, '.lc-psec-col')[0])
     const tip = query(document.body, '.lc-psec-tip')
-    await until(() => queryAll(tip, '.lc-bar-tip-brief-line').length === 4, 'the brief never landed')
-    assertElementTexts(tip, '.lc-bar-tip-brief-tag', ['User', 'read', 'Thinking', 'Response'])
+    await until(() => queryAll(tip, '.lc-bar-tip-brief-line').length === 5, 'the brief never landed')
+    assertElementTexts(tip, '.lc-bar-tip-brief-tag', ['User', 'read', 'Notice', 'Thinking', 'Response'])
     const texts = textsOfElements(tip, '.lc-bar-tip-brief-text')
-    assertArrayIncludesAll(texts, ['Open the turn', 'src/conv.ts', 'Think it through', 'Done'], 'the brief preview renders the opener, the input, the thinking, and the reply')
+    assertArrayIncludesAll(texts, ['Open the turn', 'src/conv.ts', 'Injected note', 'Think it through', 'Done'], 'the brief preview renders the opener, the inputs, the thinking, and the reply')
     assertElementCount(tip, '.lc-bar-tip-brief-line-wrap', 2, 'thinking and reply wrap, inputs do not')
     await m.unmount()
   })
@@ -715,6 +720,8 @@ describe('ContextSection', () => {
     const foldOf = (container: HTMLElement): HTMLElement => query(container, '.lc-psec-fold')
     const foldedOf = (container: HTMLElement): boolean => query(container, '.lc-psec').classList.contains('lc-psec-folded')
     assertElementCount(m.container, '.lc-psec-col', 2)
+    assert.deepEqual(queryAll(m.container, '.lc-psec-arrow').map(icon => icon.getAttribute('height')), ['14', '14'], 'the row chevrons use the activity icon size')
+    assert.equal(query(foldOf(m.container), 'svg').getAttribute('height'), '14', 'the fold chevron uses the activity icon size')
     assert.equal(foldedOf(m.container), false)
     assert.equal(clippedOf(m.container), false, 'an expanded section never clips its chart tooltip')
     assert.equal(foldOf(m.container).getAttribute('aria-expanded'), 'true')
@@ -877,10 +884,25 @@ describe('ContextSection', () => {
     assert.match(css, /\.lc-psec-collapsible-clip > \.lc-psec-collapsible-body\s*\{\s*overflow:\s*hidden;/, 'only the motion window clips')
     assert.match(css, /\.lc-psec-folded \.lc-psec-collapsible-body\s*\{[^}]*visibility:\s*hidden;/, 'a folded row leaves the tab order and the accessibility tree at rest')
     assert.match(css, /\.lc-psec-collapsible-body\s*\{[^}]*transition:[^}]*visibility/, 'the row hides only once it settles')
-    assert.match(css, /\.lc-psec-folded \.lc-psec-unit\s*\{\s*display: none;/, 'a folded section shows no stat text')
-    assert.match(css, /\.lc-psec-folded \.lc-psec-foot\s*\{[^}]*min-height:/, 'the bare row keeps the arrow’s lane open')
+    assert.match(css, /\.lc-psec-foot-fold\s*\{[^}]*grid-template-rows:\s*1fr;[^}]*transition:\s*grid-template-rows/, 'the stats row animates its height')
+    assert.match(css, /\.lc-psec-foot-body\s*\{[^}]*min-height:\s*0;/, 'the stats row may shrink under its content')
+    assert.match(css, /\.lc-psec-foot-fold-clip\s*\{\s*overflow:\s*hidden;/, 'the stats row clips only while it moves')
+    assert.match(css, /\.lc-psec-foot\s*\{[^}]*transition:[^}]*margin-top/, 'the stats row closes its own gap')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-foot\s*\{[^}]*margin-top:\s*-5px;/, 'the folded stats row takes no vertical space')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-foot-fold\s*\{[^}]*grid-template-rows:\s*0fr;/, 'the folded stats row collapses to zero height')
+    assert.match(css, /\.lc-psec-foot-body\s*\{[^}]*transition:[^}]*visibility/, 'the stats row hides only once it settles')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-foot-body\s*\{[^}]*visibility:\s*hidden;/, 'a folded section hides its stat text')
+    assert.match(css, /\.lc-psec-current\s*\{[^}]*align-items:\s*center;[^}]*min-height:\s*var\(--lc-psec-fold\);/, 'the headline row keeps one height and vertical alignment in both states')
+    assert.match(css, /\.lc-psec-current\s*\{[^}]*transition:[^}]*margin-right[^}]*padding-right/, 'the headline row animates its lane width')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-current\s*\{[^}]*margin-right:\s*calc\(var\(--lc-psec-fold\) - var\(--lc-psec-rail\)\);/, 'the folded headline stops at the shifted chevron lane')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-current\s*\{[^}]*padding-right:\s*calc\(5px \+ var\(--lc-psec-rail\)\);/, 'the folded headline keeps its data where the expanded arrow gap put it')
+    assert.match(css, /\.lc-psec-current \.lc-psec-arrow\s*\{[^}]*transition:[^}]*width[^}]*opacity[^}]*margin-left/, 'the headline chevron shrinks and fades during the fold')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-current \.lc-psec-arrow\s*\{[^}]*opacity:\s*0;/, 'the folded headline hides its own chevron')
+    assert.match(css, /\.lc-psec-fold\s*\{[^}]*transition:[^}]*top[^}]*transform/, 'the fold button glides between the footer and the headline')
+    assert.match(css, /\.lc-psec-folded \.lc-psec-fold\s*\{[^}]*top:\s*calc\(-1 \* var\(--lc-psec-fold\)\);[^}]*transform:\s*none;/, 'the folded button sits in the headline chevron lane')
     assert.match(css, /\.lc-psec-folded \.lc-psec-fold svg\s*\{\s*transform:\s*rotate\(180deg\);/, 'the arrow turns over as the row folds')
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.lc-psec-collapsible/, 'reduced motion drops the row transition')
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.lc-psec-foot-fold/, 'reduced motion drops the stats row transition')
   })
 
   test('the stats row keeps its separators at every width and anchors the fold arrow outside the flow', () => {
@@ -890,6 +912,19 @@ describe('ContextSection', () => {
     for (const body of sepRules) assert.doesNotMatch(body, /display\s*:/, 'no pane width may hide a separator')
     assert.match(css, /\.lc-psec-foot\s*\{[^}]*position:\s*relative/, 'the row is the arrow’s containing block')
     assert.match(css, /\.lc-psec-fold\s*\{[^}]*position:\s*absolute/, 'the arrow never takes a line of its own')
+  })
+
+  test('both row chevrons fill the fold button lane and share its right edge', () => {
+    const css = readFileSync(join(process.cwd(), 'src/client/styles/contextPanel.css'), 'utf8')
+    assert.match(css, /\.lc-psec\s*\{[^}]*--lc-psec-fold:\s*24px;/, 'the section owns one chevron lane width')
+    assert.match(css, /\.lc-psec\s*\{[^}]*--lc-psec-rail:\s*4px;/, 'the chevron lane overhangs the content edge to meet the session panel controls')
+    assert.match(css, /\.lc-psec-arrow\s*\{[^}]*width:\s*var\(--lc-psec-fold\);/, 'each row chevron fills the lane')
+    assert.match(css, /\.lc-psec-arrow\s*\{[^}]*transform:\s*translateX\(var\(--lc-psec-rail\)\);/, 'each row chevron lands on the session panel control column')
+    assert.match(css, /\.lc-psec-arrow\s*\{[^}]*height:\s*14px;/, 'the glyph keeps the activity icon height inside the lane')
+    assert.match(css, /\.lc-psec-fold\s*\{[^}]*right:\s*calc\(-1 \* var\(--lc-psec-rail\)\);/, 'the fold button shares the same control column')
+    assert.match(css, /\.lc-psec-current\s*\{[^}]*margin:\s*0 -4px;\s*padding:\s*2px 4px;/, 'the headline row keeps its four-pixel content inset')
+    assert.match(css, /\.lc-psec-steps\s*\{[^}]*margin:\s*0 -4px;\s*padding:\s*2px 4px;/, 'the timeline row keeps its four-pixel content inset')
+    assert.match(css, /\.lc-psec-foot\s*\{[^}]*padding:\s*0 calc\(var\(--lc-psec-fold\) \+ 2px\) 0 4px;/, 'the foot reserves the same lane for the fold button')
   })
 
   test('the floating panel tip keeps a stable width and scoped chrome', () => {
