@@ -10,6 +10,7 @@ import {
 } from '../services'
 import { makeContentFetcher, makeHeaderFetcher, useHistoryFace } from '../historyPage'
 import { makeDeltaFetcher } from '../timelineSource'
+import { tokenSequenceCompleteOf } from '../tokenSequence'
 import { useContextSession } from '../sessionData'
 import { COLD_TIMELINE } from '../coldTimeline'
 import { makeDetailNote } from './detailNote'
@@ -71,7 +72,7 @@ const NO_COUNTS: TimelineCounts = { turns: 0, steps: 0, injects: 0, compactions:
 const BOUNDARY_EVENT_KINDS: ReadonlySet<ContextEventRecord['kind']> = new Set([
   'compaction', 'prune', 'agent',
   'goal-create', 'goal-complete', 'todo-add', 'todo-done', 'ask',
-  'team-task-create', 'team-task-complete',
+  'team-task-create', 'team-task-complete', 'cua',
 ])
 function revealCard(root: HTMLElement | null, selector: string): void {
   /* v8 ignore start */
@@ -136,6 +137,8 @@ export function makeContextView(
     const inSidebar = props.host === 'sidebar'
     const { source, data: sessionData, pressure, breakdown, usage } = useContextSession(props)
     const data = sessionData ?? COLD_TIMELINE
+    const tokenCache = useRef<{ sessionId: typeof sessionId; nodes: SurfaceNode[]; requests: RequestRecord[] } | null>(null)
+    if (tokenCache.current?.sessionId !== sessionId) tokenCache.current = null
     const ensurePart = source.ensurePart
     const headers = projectionOf(props, 'contextHeaders', headersOf)
     const [selectedSeq, setSelectedSeq] = useState<number | null>(null)
@@ -280,7 +283,7 @@ export function makeContextView(
 
     useEffect(() => {
       if (source.detailState !== 'ready') return
-      const timer = setTimeout(() => { ensurePart('spans') }, 0)
+      const timer = setTimeout(() => { ensurePart('spans'); ensurePart('nodes') }, 0)
       return () => { clearTimeout(timer) }
     }, [source.detailState, ensurePart])
     useEffect(() => {
@@ -585,23 +588,19 @@ export function makeContextView(
       () => makeAttachmentOpener(ctx, typeof sessionId === 'string' ? sessionId : undefined, workspace),
       [ctx, sessionId, workspace],
     )
-    const locateFileOp = useCallback((op: FileOp): void => {
-      const seq = surfaceSeqOf(op)
-      const step = locateStepOf(requests, seq, op.gone)
-      if (step === null) return
-      setNodeFocus({ step, key: `n${String(seq)}`, cat: 'tool' })
-    }, [requests])
-    const revealNodeAt = useCallback((seq: number, gone?: number): void => {
+    const revealNodeAt = useCallback((seq: number, gone?: number, reveal = true): void => {
       const step = locateStepOf(requests, seq, gone)
       if (step === null) return
       setNodeFocus({ step, key: `n${String(seq)}`, cat: 'tool' })
-      revealBrowserIfOffscreen(rootRef.current)
+      if (reveal) revealBrowserIfOffscreen(rootRef.current)
     }, [requests])
+    const locateFileOp = useCallback((op: FileOp): void => {
+      revealNodeAt(surfaceSeqOf(op), op.gone, false)
+    }, [revealNodeAt])
     const locateCommand = useCallback((rec: Command): void => {
       const seq = commandSurfaceSeqOf(rec)
       /* v8 ignore next 1 */
-      if (seq === undefined) return
-      revealNodeAt(seq, rec.gone)
+      if (seq !== undefined) revealNodeAt(seq, rec.gone)
     }, [revealNodeAt])
     const locateNode = useCallback((node: SurfaceNode, isResponse: boolean): void => {
       /* v8 ignore next 1 */
@@ -660,7 +659,9 @@ export function makeContextView(
       return markers[i]
     }
 
-    const spansReserved = source.detailState !== 'legacy' && source.detailState !== 'failed' && data.spans === undefined
+    const spansReserved = source.pending && data.spans === undefined
+    const tokenReserved = source.pending && data.nodes.length === 0 && (data.counts?.steps ?? 0) > 0
+    if (tokenSequenceCompleteOf(data)) tokenCache.current = { sessionId, nodes: data.nodes, requests: data.requests }
     const head = headlineOf(data, pressure, breakdown)
 
     let activeTurn: number | null = hoverTurn
@@ -893,10 +894,11 @@ export function makeContextView(
             </div>
           </div>
         )}
-        <div className="lc-cols lc-head">
+        <div className="lc-cols lc-head lc-stats-row">
           <StatsTokens usage={usage} current={data.current} breakdown={breakdown}
             generatedReasoning={data.generatedReasoning} generatedAnswerTokens={data.generatedAnswerTokens}
-            generatedCallTokens={data.generatedCallTokens} />
+            generatedCallTokens={data.generatedCallTokens} locale={activeLocale}
+            nodes={tokenCache.current?.nodes} requests={tokenCache.current?.requests} reserve={tokenReserved} />
           <StatsTiming timing={data.timing ?? null} spans={data.spans} locale={activeLocale} reserve={spansReserved} />
         </div>
 
@@ -963,13 +965,10 @@ export function makeContextView(
               state={source.detailState} onRetry={source.retryDetail} />
           ) : <Skeletons.Commands />}
         </div>
-
-        <div className="lc-cols" ref={toolCallsRef}>
-          {toolCallsMounted ? (
-            <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests} onRetry={source.retryDetail}
-              partial={data.droppedNodes > 0 || data.archiveFloor !== undefined} onLocate={revealNodeAt} state={source.detailState} />
-          ) : <Skeletons.Tools />}
-        </div>
+        <div className="lc-cols" ref={toolCallsRef}>{toolCallsMounted ? (
+          <ToolCallPanel key={sessionId} nodes={data.nodes} archive={data.archive} requests={requests} onRetry={source.retryDetail}
+            partial={data.droppedNodes > 0 || data.archiveFloor !== undefined} onLocate={revealNodeAt} state={source.detailState} />
+        ) : <Skeletons.Tools />}</div>
         {inSidebar ? (
           <AgentGraph
             sessionId={typeof sessionId === 'string' ? sessionId : undefined}

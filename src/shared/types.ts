@@ -78,6 +78,14 @@ export interface ContextActivity {
   days: Record<string, ActivityDay>
 }
 
+export const TOKEN_PART_KEYS = [
+  'system', 'tools', 'user', 'inject', 'skill', 'toolCalls', 'thinking', 'answers', 'unattributed',
+] as const
+
+export type TokenPartKey = (typeof TOKEN_PART_KEYS)[number]
+
+export type TokenPartTotals = Partial<Record<TokenPartKey, number>>
+
 export interface SkillInfo {
   name: string
   description: string
@@ -268,6 +276,8 @@ export interface Snapshot extends SurfaceNodeWindow {
   events: ContextEventRecord[]
   cost?: SessionCostUsage
   timing?: TimingTotals
+  timingDays?: Record<string, TimingDay>
+  tokenDays?: Record<string, TokenPartTotals>
   systems?: SystemPromptNode[]
   systemArchive?: SystemPromptNode[]
   fileOps?: FileOpRecord[]
@@ -435,25 +445,26 @@ export interface ToolTimingTotals {
   ms: number
 }
 
-export interface TimingTotals {
+export const TIMING_OPTIONAL_KEYS = [
+  'reasoningMs', 'reasoningBlocks', 'textMs', 'textBlocks', 'toolArgMs', 'toolArgBlocks', 'speedTokens', 'speedMs', 'idleMs',
+] as const
+
+export type TimingOptionalKey = (typeof TIMING_OPTIONAL_KEYS)[number]
+
+type TimingOptionalFigures = { [K in TimingOptionalKey]?: number }
+
+export type TimingTotals = TimingOptionalFigures & {
   wallMs: number
   ttftMs: number
   genMs: number
-  reasoningMs?: number
-  reasoningBlocks?: number
-  textMs?: number
-  textBlocks?: number
-  toolArgMs?: number
-  toolArgBlocks?: number
-  speedTokens?: number
-  speedMs?: number
   calls: number
   toolsMs: number
   toolBusyMs?: number
-  idleMs?: number
   toolCalls: number
   tools: Record<string, ToolTimingTotals>
 }
+
+export type TimingDay = Omit<TimingTotals, 'tools' | 'toolBusyMs'> & { toolBusyMs: number }
 
 export interface CostModelUsage {
   peak?: CostBucketTotals
@@ -516,7 +527,7 @@ export interface ContextEventRecord {
   time: number
   kind: 'compaction' | 'prune' | 'inject' | 'model' | 'mode' | 'agent'
     | 'goal-create' | 'goal-complete' | 'todo-add' | 'todo-done' | 'ask'
-    | 'team-task-create' | 'team-task-complete'
+    | 'team-task-create' | 'team-task-complete' | 'cua'
   form?: string
   tokens?: number
   grossTokens?: number
@@ -643,7 +654,14 @@ export interface OverviewTimingWindow {
   calls: number
   toolCalls: number
   toolsMs: number
-  wallMs: number
+  activeMs: number
+}
+
+export interface OverviewSeriesBucket {
+  from: string
+  to: string
+  tokens: number
+  costUsd: number | null
 }
 
 export interface OverviewResolvedWindow {
@@ -667,6 +685,7 @@ export interface OverviewSummary {
   tokenParts: OverviewPartTotal[] | null
   timing: TimingTotals | null
   windowTiming: OverviewTimingWindow
+  series: OverviewSeriesBucket[]
   window?: OverviewResolvedWindow
   coverage: BackfillCoverage
 }
