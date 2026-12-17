@@ -173,6 +173,85 @@ describe('availability and labels', () => {
     assertElementText(m.container, '.lc-ov-balance-value', 'EUR 5.00')
     await m.unmount()
   })
+
+  test('sub-cent balances are cut to cents like Platform and the total equals the shown parts', async () => {
+    const { m } = await open({
+      value: {
+        account: {
+          isAvailable: true,
+          balances: [{ currency: 'CNY', total: 2235.28220736, granted: 2215.46223948, toppedUp: 19.81996788 }],
+        },
+        api: null,
+      },
+    })
+    assertElementText(m.container, '.lc-ov-balance-value', '¥2235.27')
+    await openPanel(m)
+    assert.deepEqual(rowValues(options()[0]), ['¥2235.27', '¥19.81', '¥2215.46'])
+    await m.unmount()
+  })
+
+  test('exact-cent amounts are not cut down by binary floating point', async () => {
+    const { m } = await open({
+      value: {
+        account: { isAvailable: true, balances: [{ currency: 'CNY', total: 20.1, granted: 0.29, toppedUp: 19.81 }] },
+        api: null,
+      },
+    })
+    await openPanel(m)
+    assert.deepEqual(rowValues(options()[0]), ['¥20.10', '¥19.81', '¥0.29'])
+    await m.unmount()
+  })
+
+  test('a large exact-cent balance is not cut down by fractional-number multiplication', async () => {
+    const { m } = await open({
+      value: {
+        account: { isAvailable: true, balances: [{ currency: 'CNY', total: 262144.04, granted: 262144.04, toppedUp: 0 }] },
+        api: null,
+      },
+    })
+    assertElementText(m.container, '.lc-ov-balance-value', '¥262144.04')
+    await openPanel(m)
+    assert.deepEqual(rowValues(options()[0]), ['¥262144.04', '¥0.00', '¥262144.04'])
+    await m.unmount()
+  })
+
+  test('positive sub-cent wallets are shown below a cent for both the account and API arms', async () => {
+    const balances = [
+      { currency: 'CNY', total: 0.009999999999, granted: 0.009999999999, toppedUp: 0 },
+      { currency: 'USD', total: 1e-8, granted: 0, toppedUp: 1e-8 },
+    ]
+    const { m } = await open({
+      value: {
+        account: { isAvailable: true, balances },
+        api: { isAvailable: true, balances },
+      },
+    })
+    assertElementText(m.container, '.lc-ov-balance-value', '<¥0.01 + <$0.01')
+    await openPanel(m)
+    const rows = ['<¥0.01 + <$0.01', '¥0.00 + <$0.01', '<¥0.01 + $0.00']
+    assert.deepEqual(options().map(rowValues), [rows, rows])
+    await click(options()[1])
+    assertElementText(m.container, '.lc-ov-balance-value', '<¥0.01 + <$0.01')
+    await m.unmount()
+  })
+
+  test('two sub-cent wallets only show a full cent when their decimal values reach one for both arms', async () => {
+    const balances = [
+      { currency: 'CNY', total: 0.009 + 0.001, granted: 0.009, toppedUp: 0.001 },
+      { currency: 'USD', total: 0.009999999999, granted: 0.006, toppedUp: 0.003999999999 },
+    ]
+    const { m } = await open({
+      value: {
+        account: { isAvailable: true, balances },
+        api: { isAvailable: true, balances },
+      },
+    })
+    assertElementText(m.container, '.lc-ov-balance-value', '¥0.01 + <$0.01')
+    await openPanel(m)
+    const rows = ['¥0.01 + <$0.01', '<¥0.01 + <$0.01', '<¥0.01 + <$0.01']
+    assert.deepEqual(options().map(rowValues), [rows, rows])
+    await m.unmount()
+  })
 })
 
 describe('the dropdown', () => {
