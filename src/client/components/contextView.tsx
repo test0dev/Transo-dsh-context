@@ -44,6 +44,8 @@ import { makeRequestDetail } from './requestDetail'
 import { makeStatsContext, makeSubagentCost, type StatsEventKind, type StatsJump } from './statsContext'
 import { makeStatsTiming } from './statsTiming'
 import { makeStatsTokens } from './statsTokens'
+import { useTokenWindow } from './tokenStrip'
+import { useStatsCardLink } from './statsLink'
 import { makeLegend, makeStackedBar } from './stackedBar'
 import { makeTimelineChart } from './timelineChart'
 import { aggregateByTurn, attachMarkers, boundaryIndex, jumpTargetOf, turnStepsOf } from './timelineModel'
@@ -137,6 +139,7 @@ export function makeContextView(
     const { source, data: sessionData, pressure, breakdown, usage } = useContextSession(props)
     const data = sessionData ?? COLD_TIMELINE
     const ensurePart = source.ensurePart
+    const cardLink = useStatsCardLink()
     const headers = projectionOf(props, 'contextHeaders', headersOf)
     const [selectedSeq, setSelectedSeq] = useState<number | null>(null)
     const [hoveredSeq, setHoveredSeq] = useState<number | null>(null)
@@ -280,7 +283,7 @@ export function makeContextView(
 
     useEffect(() => {
       if (source.detailState !== 'ready') return
-      const timer = setTimeout(() => { ensurePart('spans') }, 0)
+      const timer = setTimeout(() => { ensurePart('spans'); ensurePart('nodes') }, 0)
       return () => { clearTimeout(timer) }
     }, [source.detailState, ensurePart])
     useEffect(() => {
@@ -657,6 +660,7 @@ export function makeContextView(
     }
 
     const spansReserved = source.detailState !== 'legacy' && source.detailState !== 'failed' && data.spans === undefined
+    const token = useTokenWindow(sessionId, data, source.detailState, counts.steps, usage, breakdown)
     const head = headlineOf(data, pressure, breakdown)
 
     let activeTurn: number | null = hoverTurn
@@ -834,6 +838,7 @@ export function makeContextView(
                 onLocate={locateNode}
                 hoverKey={timelineHoverCat}
                 onHoverKey={handleHoverKey}
+                workspace={workspace}
               />
             </div>
           )}
@@ -866,6 +871,7 @@ export function makeContextView(
         onDeltaChange={(on) => { switchTimelineMode(on ? 'delta' : 'total') }}
         locale={activeLocale}
         session={sessionKey}
+        workspace={workspace}
       />
     )
 
@@ -890,10 +896,10 @@ export function makeContextView(
           </div>
         )}
         <div className="lc-cols lc-head">
-          <StatsTokens usage={usage} current={data.current} breakdown={breakdown}
-            generatedReasoning={data.generatedReasoning} generatedAnswerTokens={data.generatedAnswerTokens}
-            generatedCallTokens={data.generatedCallTokens} />
-          <StatsTiming timing={data.timing ?? null} spans={data.spans} locale={activeLocale} reserve={spansReserved} />
+          <StatsTokens {...token.stats} locale={activeLocale} nodes={token.nodes} requests={token.requests} reserve={token.reserve}
+            linkKey={cardLink.tokenLink} onLink={cardLink.onTokenHover} />
+          <StatsTiming timing={data.timing ?? null} spans={data.spans} requests={data.requests}
+            locale={activeLocale} reserve={spansReserved} linkKey={cardLink.timingLink} onLink={cardLink.onTimingHover} />
         </div>
 
         <div className="lc-cols lc-cols-main">

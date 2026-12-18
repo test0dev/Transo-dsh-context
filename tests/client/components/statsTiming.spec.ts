@@ -1,7 +1,9 @@
 import { act, createElement as h, useState, createRef, useRef, type ReactElement } from 'react'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, test, vi } from 'vitest'
-import { SPANS, rowOf, timeOf } from './statsFixtures'
+import { SPANS, TURN_REQUESTS, rowOf, timeOf } from './statsFixtures'
 import { Donut, type DonutSegment } from '../../../src/client/components/donut'
 import { makeStatsTiming } from '../../../src/client/components/statsTiming'
 import { type TimingSpan, type TimingTotals, type ContextBreakdown, type Snapshot, type TokenUsage } from '../../../src/shared/types'
@@ -282,6 +284,36 @@ describe('StatsTiming — the session-time strip', () => {
     assert.equal(on[0], queryAll(mirror.container, '.lc-tstrip-seg')[1])
     assertElementAttribute(mirror.container, '.lc-bar-tip', 'class', 'lc-tip lc-bar-tip')
     await mirror.unmount()
+  })
+
+  test('the strip fuses to the card bottom: its readout leads the band and the footer bleeds through the card padding', async () => {
+    const m = await mount(h(StatsTiming, { timing: TIMING, spans: SPANS }))
+    const card = query(m.container, '.lc-timing-card')
+    assert.ok(card.className.includes('lc-card'), 'the timing card is a card')
+    const strip = query(card, '.lc-tstrip')
+    assert.equal(strip.children[0].className, 'lc-tstrip-axis')
+    assert.equal(strip.children[1].className, 'lc-tstrip-wrap')
+    await m.unmount()
+
+    const pending = await mount(h(StatsTiming, { timing: null, reserve: true }))
+    const reserved = query(pending.container, '.lc-tstrip')
+    assert.equal(reserved.children[0].className, 'lc-tstrip-axis')
+    assert.equal(reserved.children[1].className, 'lc-tstrip-wrap')
+    await pending.unmount()
+
+    const css = readFileSync(join(process.cwd(), 'src/client/styles/stats.css'), 'utf8')
+    assert.match(css, /\.lc-col-donut:has\(> \.lc-tstrip\)\s*\{\s*padding-bottom:\s*0;/, 'the strip owns the card bottom')
+    assert.match(css, /body:not\(\[data-ds-dark-theme\]\) \.lc-root \.lc-col-donut:has\(> \.lc-tstrip\)\s*\{\s*padding-bottom:\s*0;/, 'the light card keeps the same flush edge')
+    assert.match(css, /\.lc-tstrip\s*\{[^}]*margin:\s*8px -8px 0;/, 'the footer bleeds through the horizontal padding')
+    assert.match(css, /\.lc-tstrip-bar\s*\{[^}]*height:\s*8px;/, 'the composition band stays a thin 8px edge')
+    assert.doesNotMatch(css, /\.lc-tstrip-turnband|\.lc-tstrip-turnnum/, 'no visible turn numerals are rendered')
+    assert.doesNotMatch(css, /\.lc-tstrip-tick::before/, 'the quartile labels no longer own notches')
+  })
+
+  test('requests turn metadata reaches the strip as boundary ticks', async () => {
+    const m = await mount(h(StatsTiming, { timing: TIMING, spans: SPANS, requests: TURN_REQUESTS }))
+    assertElementCount(m.container, '.lc-tstrip-turn', 2)
+    await m.unmount()
   })
 })
 })
