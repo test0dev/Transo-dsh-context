@@ -7,6 +7,7 @@ import { makeOverviewPanel } from './components/overviewPanel'
 import { resetSessionWarm } from './prefetch'
 import { disposeRetention } from './retention'
 import { resetTimelineDetailStores } from './timelineSource'
+import { resetShadowWatches } from './shadowWatch'
 import { clearAttachmentPaths } from './attachmentSource'
 import { makePluginConfigCard } from './components/settingsCard'
 import { watchInsightPage } from './insightPage'
@@ -47,6 +48,7 @@ import './styles/attachments.css'
 import './styles/agentGraph.css'
 import './styles/fleet.css'
 import './styles/pulse.css'
+import './styles/pulseFiles.css'
 import './styles/overview.css'
 import './styles/contextPanel.css'
 import './styles/dateRange.css'
@@ -83,6 +85,7 @@ function apply(ctx: ClientCtx): void {
   ctx.effect(() => () => {
     resetSessionWarm()
     resetTimelineDetailStores()
+    resetShadowWatches()
     clearAttachmentPaths()
     resetVersionSource()
     resetCostRefresh()
@@ -94,7 +97,7 @@ function apply(ctx: ClientCtx): void {
   const settings = createContextSettings()
   const heads = makeAgentHeads()
   const ContextView = makeContextView(ctx, kit, settings, heads)
-  const FleetView = makeFleetView(ctx, kit, heads)
+  const FleetView = makeFleetView(ctx, kit, heads, settings)
 
   ctx.effect(() => watchPlacement(settings, {
     tab: () => ctx.slots.inject('conversation.view', () => ctx.slots.register(

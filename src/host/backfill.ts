@@ -8,7 +8,7 @@ import { type ColdReadGate, makeColdReadGate } from './coldRead'
 import { makeFoldJournal } from './foldJournal'
 import { createFoldPool, foldOverview, type FoldPool, type FoldedOverview } from './foldWorker'
 import { cachedFaceOf, type CachedSnapshotFace } from './faces'
-import { identityKey, type OverviewCache } from './overviewCache'
+import { identityKey, statHostOf, type OverviewCache, type StatSource } from './overviewCache'
 import { headerFactsOf, materializedSessionOf, revisionOf } from './overviewCorpus'
 import { mountPostRoute, reply } from './postRoute'
 
@@ -108,6 +108,14 @@ const DEFAULT_PACING: BackfillPacing = {
 const UNSUPPORTED_FORMAT = 'SessionFormatUnsupported'
 
 const UNREADABLE_HOST_LOG = 'SessionPersistenceCorruption'
+
+const UNREADABLE_STORAGE_CODES = new Set([
+  'SESSION_STORAGE_CORRUPT',
+  'SESSION_STORAGE_MISSING',
+  'SESSION_STORAGE_IDENTITY',
+  'SESSION_STORAGE_FORMAT',
+  'SESSION_STORAGE_UPGRADE',
+])
 
 const ISSUE_REASON_MAX = 180
 
@@ -268,7 +276,9 @@ function isUnsupportedFormat(error: unknown): boolean {
 
 function isUnreadableHostLog(error: unknown): boolean {
   try {
-    return String(asRecord(error)?.name).startsWith(UNREADABLE_HOST_LOG)
+    const data = asRecord(error)
+    if (String(data?.name).startsWith(UNREADABLE_HOST_LOG)) return true
+    return typeof data?.code === 'string' && UNREADABLE_STORAGE_CODES.has(data.code)
   } catch {
     return false
   }
@@ -500,10 +510,10 @@ export function watchActivityBackfill(
         if (!coverage.complete) publishCoverage(false)
         const ownCache = options.ownCache
         const workerConfig = options.config
-        const statCapable = typeof (persistence as unknown as PersistenceLike).stat === 'function'
-        const foldResources = (): { pool: FoldPool; cache: OverviewCache; config: Config } | null =>
-          ownCache !== undefined && workerConfig !== undefined && statCapable
-            ? { pool: workerFor(), cache: ownCache, config: workerConfig }
+        const statHost = statHostOf(persistence)
+        const foldResources = (): { pool: FoldPool; cache: OverviewCache; config: Config; host: StatSource } | null =>
+          ownCache !== undefined && workerConfig !== undefined && statHost !== undefined
+            ? { pool: workerFor(), cache: ownCache, config: workerConfig, host: statHost }
             : null
         const warmIds = new Set<string>()
         const rebuildIds = new Set<string>()
@@ -514,7 +524,7 @@ export function watchActivityBackfill(
             const header = headerOf(record)
             if (header !== null && typeof header.cwd === 'string' && !isLive(sessions, header.id)) candidates.add(header.id)
           }
-          const ownWarm = await ownCache.probe(candidates)
+          const ownWarm = await ownCache.probe(candidates, statHost)
           for (const id of ownWarm.warm) warmIds.add(id)
           for (const id of ownWarm.rebuild) rebuildIds.add(id)
           const sources = [...candidates].map(id => `${id}\u0000${identityKey(ownWarm.identities.get(id))}`)
@@ -558,13 +568,12 @@ export function watchActivityBackfill(
           try {
             const admitted = await coldReads.admit(async () => {
               const resources = foldResources()
-              const host = { stat: (persistence as unknown as PersistenceLike).stat?.bind(persistence) }
-              const captured = resources === null ? null : await resources.cache.capture([header.id], host)
+              const captured = resources === null ? null : await resources.cache.capture([header.id], resources.host)
               const identity = captured?.get(header.id) ?? null
               const log = await readColdLog(persistence as unknown as PersistenceLike, header.id, abort.signal)
               const sourceIsCurrent = async (): Promise<boolean> => {
                 if (resources === null) return true
-                const validated = await resources.cache.capture([header.id], host)
+                const validated = await resources.cache.capture([header.id], resources.host)
                 return identityKey(identity) === identityKey(validated.get(header.id) ?? null)
                   && !isLive(sessions, header.id)
               }
