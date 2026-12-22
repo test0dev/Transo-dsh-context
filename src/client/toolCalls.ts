@@ -52,7 +52,7 @@ function markBefore(marks: readonly StepMark[], seq: number): StepMark | undefin
   let low = 0
   let high = marks.length
   while (low < high) {
-    const mid = (low + high) >> 1
+    const mid = low + high >> 1
     if (marks[mid].seq < seq) low = mid + 1
     else high = mid
   }
@@ -74,10 +74,10 @@ export function toolCallRowsOf(
     rows.push({
       seq: node.seq,
       tool: typeof node.tool === 'string' && node.tool !== '' ? node.tool : '?',
-      ...(start === undefined ? {} : { start }),
-      ...(start !== undefined && end !== undefined && end >= start ? { ms: end - start } : {}),
-      ...(mark === undefined ? {} : { turn: mark.turn, step: mark.step }),
-      ...(node.gone === undefined ? {} : { gone: node.gone }),
+      ...start === undefined ? {} : { start },
+      ...start !== undefined && end !== undefined && end >= start ? { ms: end - start } : {},
+      ...mark === undefined ? {} : { turn: mark.turn, step: mark.step },
+      ...node.gone === undefined ? {} : { gone: node.gone },
       err: node.err === true,
     })
   }
@@ -112,7 +112,7 @@ export function toolCallStatsOf(rows: readonly ToolCallRow[]): ToolCallStat[] {
     if (row.ms === undefined) stat.unknown += 1
     else stat.ms += row.ms
   }
-  return [...stats.values()].sort((a, b) => (b.ms - a.ms) || (b.calls - a.calls) || (a.name < b.name ? -1 : 1))
+  return [...stats.values()].sort((a, b) => b.ms - a.ms || b.calls - a.calls || (a.name < b.name ? -1 : 1))
 }
 
 export function toolCallTotalsOf(rows: readonly ToolCallRow[]): ToolCallTotals {

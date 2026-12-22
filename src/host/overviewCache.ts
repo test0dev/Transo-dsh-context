@@ -59,7 +59,7 @@ export interface CacheFs {
 }
 
 const NODE_FS: CacheFs = {
-  stat: async (path) => {
+  stat: async path => {
     const info = await stat(path)
     return { size: info.size, mtimeMs: info.mtimeMs }
   },
@@ -67,7 +67,7 @@ const NODE_FS: CacheFs = {
   writeFile: (path, data) => NODE_ATOMIC_FS.writeFile(path, data),
   rename: (from, to) => NODE_ATOMIC_FS.rename(from, to),
   mkdir: path => NODE_ATOMIC_FS.mkdir(path),
-  rm: async (path) => { await rm(path, { force: true }) },
+  rm: async path => { await rm(path, { force: true }) },
 }
 
 interface FileIdentity {
@@ -187,9 +187,8 @@ export function identityKey(identity: DurableIdentity | null | undefined): strin
 
 function sameIdentity(left: DurableIdentity | null, right: DurableIdentity | null): boolean {
   if (left === null || right === null) return left === right
-  if (isRevisionIdentity(left) || isRevisionIdentity(right)) {
+  if (isRevisionIdentity(left) || isRevisionIdentity(right))
     return isRevisionIdentity(left) && isRevisionIdentity(right) && left.revision === right.revision
-  }
   return left.path === right.path && left.sizeBytes === right.sizeBytes && left.mtimeMs === right.mtimeMs
 }
 
@@ -223,7 +222,7 @@ function recordOf(value: unknown): CanonicalRecord | undefined {
 }
 
 function shardOf(id: string): number {
-  return stableHashOf([id]) & (SHARD_COUNT - 1)
+  return stableHashOf([id]) & SHARD_COUNT - 1
 }
 
 function shardPath(root: string, shard: number): string {
@@ -330,7 +329,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
 
   const removeLegacy = async (): Promise<void> => {
     if (fs.rm === undefined) return
-    await Promise.all(LEGACY_CACHE_FILES.map(async (file) => {
+    await Promise.all(LEGACY_CACHE_FILES.map(async file => {
       try {
         await fs.rm?.(join(dirname(path), file))
       } catch {}
@@ -350,11 +349,10 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
       }
       const batch = active
       const shards = new Set<number>()
-      if (batch.retain !== null) {
+      if (batch.retain !== null)
         for (let shard = 0; shard < SHARD_COUNT; shard++) shards.add(shard)
-      } else {
+      else
         for (const descriptor of batch.records.values()) shards.add(descriptor.shard)
-      }
       const results = await inBatchesSet(shards, async shard => writeShard(batch, shard))
       batches++
       if (!results) {
@@ -394,7 +392,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
   }
 
   const waitForCapacity = async (): Promise<boolean> =>
-    await new Promise<boolean>((resolve) => {
+    await new Promise<boolean>(resolve => {
       const ready = (): void => {
         clearTimeout(timeout)
         resolve(!disposed)
@@ -416,7 +414,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
       const bytes = pending.bytes - (previous?.bytes ?? 0) + descriptor.bytes
       const records = pending.records.size - (previous === undefined ? 0 : 1) + 1
       const oversizedAlone = descriptor.bytes > maxPendingBytes && pending.records.size === 0
-      if ((records <= maxPendingRecords && bytes <= maxPendingBytes) || oversizedAlone) {
+      if (records <= maxPendingRecords && bytes <= maxPendingBytes || oversizedAlone) {
         pending.records.set(descriptor.id, descriptor)
         acceptedSequences.set(descriptor.id, descriptor.sequence)
         pending.bytes = bytes
@@ -432,9 +430,8 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
   const applyOverlay = (records: Map<string, CanonicalRecord>, batch: Batch | null, ids: ReadonlySet<string>): void => {
     if (batch === null) return
     if (batch.retain !== null) {
-      for (const id of records.keys()) {
+      for (const id of records.keys())
         if (!batch.retain.has(id)) records.delete(id)
-      }
     }
     for (const descriptor of batch.records.values()) {
       if (!ids.has(descriptor.id) || prunedBy(batch, descriptor)) continue
@@ -451,11 +448,10 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
       const records = new Map<string, CanonicalRecord>()
       const shards = new Set<number>()
       for (const id of ids) shards.add(shardOf(id))
-      await inBatches([...shards], statConcurrency, async (shard) => {
+      await inBatches([...shards], statConcurrency, async shard => {
         const stored = await readShard(shard)
-        for (const [id, record] of stored) {
+        for (const [id, record] of stored)
           if (ids.has(id)) records.set(id, record)
-        }
       })
       if (epoch !== batchEpoch) continue
       applyOverlay(records, activeOverlay, ids)
@@ -475,7 +471,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
     const rebuild = new Set<string>()
     const statOf = statFunctionOf(host)
     const listed = known === undefined && records.size > 0 ? await listedSnapshotsOf(host) : undefined
-    await inBatches([...records.values()], statConcurrency, async (record) => {
+    await inBatches([...records.values()], statConcurrency, async record => {
       const id = record.materialization.facts.id
       const complete = sameVersions(record.versions, versions)
       if (known !== undefined) {
@@ -499,11 +495,10 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
       }
       const checked = await revalidate(id, record.identity, statOf, fs)
       identities.set(id, checked.identity)
-      if (complete && !checked.changed) {
+      if (complete && !checked.changed)
         warm.add(id)
-      } else {
+      else
         rebuild.add(id)
-      }
     })
     return { records, warm, identities, rebuild }
   }
@@ -515,9 +510,8 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
   ): Promise<OverviewCacheLoad> => {
     const validated = await validate(currentIds, known, host)
     const sessions = new Map<string, HostSession>()
-    for (const [id, record] of validated.records) {
+    for (const [id, record] of validated.records)
       if (validated.warm.has(id)) sessions.set(id, hostSessionFromMaterialization(record.materialization))
-    }
     return { sessions, identities: validated.identities, rebuild: validated.rebuild }
   }
 
@@ -565,7 +559,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
   const capture = async (ids: readonly string[], host: StatHost): Promise<Map<string, DurableIdentity | null>> => {
     const identities = new Map<string, DurableIdentity | null>()
     const statOf = statFunctionOf(host)
-    await inBatches(ids, captureConcurrency, async (id) => {
+    await inBatches(ids, captureConcurrency, async id => {
       identities.set(id, await captureOne(id, statOf, fs))
     })
     return identities
@@ -636,7 +630,7 @@ export function createOverviewCache(options: OverviewCacheOptions = {}): Overvie
 
 async function inBatchesSet(values: ReadonlySet<number>, run: (value: number) => Promise<boolean>): Promise<boolean> {
   let success = true
-  await inBatches([...values], DEFAULT_SHARD_CONCURRENCY, async (value) => {
+  await inBatches([...values], DEFAULT_SHARD_CONCURRENCY, async value => {
     if (!await run(value)) success = false
   })
   return success

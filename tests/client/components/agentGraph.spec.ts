@@ -533,7 +533,7 @@ describe('AgentGraph — cold-relative composition fetch', () => {
   }
 
   function detailValue(head: unknown): Record<string, unknown> {
-    return { rev: 1, ...(head !== undefined ? { head } : {}), requests: [], events: [], nodes: [], droppedNodes: 0, archive: [] }
+    return { rev: 1, ...head !== undefined ? { head } : {}, requests: [], events: [], nodes: [], droppedNodes: 0, archive: [] }
   }
 
   function detailFetch(options: { reject?: boolean; head?: unknown; nullValue?: boolean; defer?: boolean } = {}) {
@@ -543,9 +543,8 @@ describe('AgentGraph — cold-relative composition fetch', () => {
       const sessionId = (JSON.parse(init?.body) as { sessionId?: unknown }).sessionId
       calls.push(`${String(url)}:${String(sessionId)}`)
       if (options.reject) throw new Error('transport down')
-      if (options.defer) {
-        return await new Promise((resolve) => { release = resolve })
-      }
+      if (options.defer)
+        return await new Promise(resolve => { release = resolve })
       return { ok: true, status: 200, json: async () => ({ ok: true, value: options.nullValue ? null : detailValue(options.head) }) }
     })
     return { calls, release: (value: unknown) => release?.(value) }
@@ -669,7 +668,7 @@ describe('AgentGraph — viewport windowing', () => {
       nodes.push({
         id,
         label: id,
-        ...(index > 0 ? { parentId: `step-${index - 1}` } : {}),
+        ...index > 0 ? { parentId: `step-${index - 1}` } : {},
         depth: index,
         family: 0,
         isCurrent: index === 0,

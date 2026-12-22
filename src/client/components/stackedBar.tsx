@@ -60,9 +60,8 @@ export function makeStackedBar(kit: ViewKit): (props: StackedBarProps) => ReactE
       const floor = Math.min(minBand, 100 / visible.length)
       let pinned = 0
       let pinnedRaw = 0
-      for (const s of shares) {
+      for (const s of shares)
         if (s < floor) { pinned += 1; pinnedRaw += s }
-      }
       if (pinned === 0) return visible.map(p => p.value / scale * 100)
       const restRoom = 100 - pinned * floor
       const restRaw = 100 - pinnedRaw
@@ -95,17 +94,17 @@ export function makeStackedBar(kit: ViewKit): (props: StackedBarProps) => ReactE
     }
     const leaveReserve = (): void => { setReserveOn(null) }
 
-    const pickAttrs = (label: string, pick: (() => void) | undefined): HTMLAttributes<HTMLDivElement> => (pick === undefined ? {} : {
+    const pickAttrs = (label: string, pick: (() => void) | undefined): HTMLAttributes<HTMLDivElement> => pick === undefined ? {} : {
       role: 'button',
       tabIndex: 0,
       'aria-label': label,
-      onKeyDown: (ev) => {
+      onKeyDown: ev => {
         if (ev.key !== 'Enter' && ev.key !== ' ') return
         ev.preventDefault()
         pick()
       },
       onClick: pick,
-    })
+    }
 
     let tip: BarTip | null = null
     const hoveredMask = reserveOn === null ? undefined : masks.find(m => m.key === reserveOn)
@@ -122,7 +121,7 @@ export function makeStackedBar(kit: ViewKit): (props: StackedBarProps) => ReactE
         layout: 'stat',
         metric: fmt(hoveredMask.tokens),
         meta: hoveredMask.key === 'headroom'
-          ? (triggerDetached ? t('overview.reserveHeadroomBuffer') : t('overview.reserveHeadroomTip', { p: triggerPct }))
+          ? triggerDetached ? t('overview.reserveHeadroomBuffer') : t('overview.reserveHeadroomTip', { p: triggerPct })
           : t('overview.reserveOutputTip'),
         leftPct: hoveredMask.left + hoveredMask.width / 2,
       }
@@ -134,7 +133,7 @@ export function makeStackedBar(kit: ViewKit): (props: StackedBarProps) => ReactE
           layout: 'stat',
           metric: fmt(free),
           meta: `${Math.round(pct)}% ${t('overview.ofWindow')}`,
-          leftPct: (total / scale * 100) + pct / 2,
+          leftPct: total / scale * 100 + pct / 2,
         }
       } else {
         let acc = 0
@@ -179,12 +178,12 @@ export function makeStackedBar(kit: ViewKit): (props: StackedBarProps) => ReactE
         >
           {visible.map((p, i) => {
             const on = props.hoverKey !== undefined
-              && (props.hoverKey === p.key || (p.group !== undefined && props.hoverKey === p.group))
+              && (props.hoverKey === p.key || p.group !== undefined && props.hoverKey === p.group)
             return (
               <div
                 key={p.key}
                 className={`lc-stacked-seg${animate ? ' animate-lc-stacked-in motion-reduce:animate-none' : ''}${on ? ' lc-stacked-seg-on' : ''}${pickKey !== undefined ? ' lc-stacked-seg-pick' : ''}`}
-                style={{ width: `${widths[i]}%`, backgroundColor: p.color, ...(animate ? { '--lc-i': Math.min(i, STAGGER_CAP) } : {}) }}
+                style={{ width: `${widths[i]}%`, backgroundColor: p.color, ...animate ? { '--lc-i': Math.min(i, STAGGER_CAP) } : {} }}
                 {...pickAttrs(`${p.label ?? catLabel(p.key)} ${fmt(p.raw ?? p.value)}`, pickKey === undefined ? undefined : () => { pickKey(p.key) })}
                 onMouseEnter={() => { if (props.onHoverKey !== undefined) props.onHoverKey(p.key) }}
               />
@@ -265,7 +264,7 @@ export function makeLegend(kit: ViewKit): (props: LegendProps) => ReactElement {
     for (const p of props.parts) total += p.raw ?? p.value
     return (
       <div className="lc-legend">
-        {props.parts.map((p) => {
+        {props.parts.map(p => {
           const count = p.raw ?? p.value
           const on = props.hoverKey !== undefined && props.hoverKey === p.key
           const sign = props.delta === true && count !== 0 ? ` lc-chip-nums-${count > 0 ? 'up' : 'down'}` : ''

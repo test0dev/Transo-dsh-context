@@ -33,9 +33,8 @@ export function useFetchOnMiss<T>(
 ): FetchOnMiss<T> {
   const scopeKey = scope ?? ''
   const [store, setStore] = useState<MissStore<T>>(() => ({ scope: scopeKey, fetcher, values: new Map(), state: 'idle' }))
-  if (store.scope !== scopeKey || store.fetcher !== fetcher) {
+  if (store.scope !== scopeKey || store.fetcher !== fetcher)
     setStore({ scope: scopeKey, fetcher, values: new Map(), state: 'idle' })
-  }
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (key === null || fetcher === undefined || store.values.has(key)) return
@@ -44,13 +43,13 @@ export function useFetchOnMiss<T>(
     let failures = 0
     const attemptRead = (): void => {
       setStore(prev => ({ ...prev, state: 'loading' }))
-      fetcher(key).then((value) => {
+      fetcher(key).then(value => {
         if (!live) return
         if (value === null) {
           setStore(prev => ({ ...prev, state: 'absent' }))
           return
         }
-        setStore((prev) => {
+        setStore(prev => {
           const values = new Map(prev.values)
           values.set(key, value)
           trimRetentionMap(values, MISS_VALUES_SCOPE)

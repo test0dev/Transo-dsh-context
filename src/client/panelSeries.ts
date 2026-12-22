@@ -14,6 +14,7 @@ export interface PanelStep {
   readonly seq: number
   readonly turn?: number
   readonly step?: number
+  readonly activeMs?: number
   readonly up: PartsPart[]
   readonly changes: PartsPart[]
   readonly gross: number
@@ -54,8 +55,9 @@ function stepOf(row: RequestRecord): PanelStep {
   }
   return {
     seq: row.seq,
-    ...(row.turn === undefined ? {} : { turn: row.turn }),
-    ...(row.step === undefined ? {} : { step: row.step }),
+    ...row.turn === undefined ? {} : { turn: row.turn },
+    ...row.step === undefined ? {} : { step: row.step },
+    ...row.activeMs === undefined ? {} : { activeMs: row.activeMs },
     up,
     changes,
     gross,

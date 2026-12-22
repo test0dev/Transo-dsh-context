@@ -180,7 +180,7 @@ describe('the fleet fetchers', () => {
   })
 
   test('summary and batch post their kinds and decode their values', async () => {
-    const bodies = stubRoute((body) => body.summary === true
+    const bodies = stubRoute(body => body.summary === true
       ? { ok: true, value: { rootId: 'root', detail: { messages: [], truncated: false }, members: [], familySize: 1, counts: {} } }
       : { ok: true, value: { rows: {}, missing: ['x'], total: 1 } })
     const summary = await makeFleetSummaryFetcher('root')!()
@@ -203,7 +203,7 @@ describe('FleetDetailCache', () => {
     const releases: Array<() => void> = []
     vi.stubGlobal('fetch', () => {
       reads += 1
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         releases.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) }) })
       })
     })
@@ -233,7 +233,7 @@ describe('FleetDetailCache', () => {
     const release: Array<() => void> = []
     vi.stubGlobal('fetch', () => {
       reads += 1
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         release.push(() => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: { rows: {}, missing: [], total: 0 } }) }) })
       })
     })
@@ -357,7 +357,7 @@ describe('fleetDetail decoders — hostile edges', () => {
 describe('FleetDetailCache — clearing in-flight reads', () => {
   test('a cleared scope lets the in-flight finally skip the map touch', async () => {
     let release: () => void = () => {}
-    vi.stubGlobal('fetch', () => new Promise((resolve) => {
+    vi.stubGlobal('fetch', () => new Promise(resolve => {
       release = () => { resolve({ ok: true, json: () => Promise.resolve({ ok: true, value: null }) }) }
     }))
     const cache = new FleetDetailCache()
@@ -742,9 +742,8 @@ describe('makeAttachmentLocator', () => {
   test('the cache is bounded: the oldest path is dropped first', async () => {
     const calls = stubFetch(call => jsonReply({ ok: true, value: { path: `${ALIAS}#${(call.body as { attachmentId: string }).attachmentId}` } }))
     const locate = makeAttachmentLocator('s1')!
-    for (let i = 0; i < 33; i++) {
+    for (let i = 0; i < 33; i++)
       await locate({ kind: 'file', attachmentId: `sha256:f${String(i)}`, name: 'x.md' })
-    }
     assert.equal(calls.length, 33)
     await locate({ kind: 'file', attachmentId: 'sha256:f0', name: 'x.md' })
     assert.equal(calls.length, 34)

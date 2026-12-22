@@ -108,7 +108,7 @@ describe('balance reads across credentials', () => {
     watchBalanceChannel(beta.ctx)
     const log: { url: string; auth: string }[] = []
     let release!: () => void
-    const gate = new Promise<void>((resolve) => { release = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
     setBalanceFetcher(async (url, init) => {
       const headers = (init.headers ?? {}) as Record<string, string>
       log.push({ url, auth: headers.authorization })
@@ -127,8 +127,8 @@ describe('balance reads across credentials', () => {
     assert.equal(log.length, 2, 'each credential fetches its own balance')
     assert.equal(log[1]?.auth, 'Bearer sk-beta', 'the second read carries its own key instead of joining the first')
     assert.notDeepEqual(x, y, 'the answers report their own accounts')
-    assert.equal(((x.value as { api: { balances: { total: number }[] } }).api).balances[0]?.total, 1)
-    assert.equal(((y.value as { api: { balances: { total: number }[] } }).api).balances[0]?.total, 2)
+    assert.equal((x.value as { api: { balances: { total: number }[] } }).api.balances[0]?.total, 1)
+    assert.equal((y.value as { api: { balances: { total: number }[] } }).api.balances[0]?.total, 2)
   })
 })
 
@@ -540,7 +540,7 @@ describe('balance reads', () => {
     watchBalanceChannel(ctx)
     let entries = 0
     let release!: () => void
-    const gate = new Promise<void>((resolve) => { release = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
     setBalanceFetcher(async () => {
       entries++
       await gate
@@ -664,9 +664,8 @@ describe('account balance', () => {
       { status: 'ready', value: [], bonusWallets: [] },
       { status: 'ready', value: 'CNY', bonusWallets: 'USD' },
       { status: 'ready', value: [null, 'CNY', {}, { currency: '' }, { currency: 'CNY', balance: 'abc' }, { currency: 'CNY', balance: '-1' }] },
-    ]) {
+    ])
       assert.equal(accountBalanceOf(value), null, JSON.stringify(value))
-    }
     const hostile = new Proxy({}, { get() { throw new Error('hostile') } })
     assert.equal(accountBalanceOf({ status: 'ready', value: [hostile], bonusWallets: [] }), null)
     assert.deepEqual(accountBalanceOf({ status: 'ready', value: [hostile, { currency: 'CNY', balance: '5' }], bonusWallets: [hostile] })?.balances, [{ currency: 'CNY', total: 5, granted: 0, toppedUp: 5 }])

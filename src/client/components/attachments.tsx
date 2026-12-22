@@ -21,11 +21,11 @@ export interface AttachmentKit {
 function imageRefOf(ref: AttachmentRef): ImageRefLike {
   return {
     attachmentId: ref.attachmentId,
-    ...(ref.name !== undefined ? { name: ref.name } : {}),
-    ...(ref.bytes !== undefined ? { bytes: ref.bytes } : {}),
-    ...(ref.width !== undefined ? { width: ref.width } : {}),
-    ...(ref.height !== undefined ? { height: ref.height } : {}),
-    ...(ref.originalDimensions !== undefined ? { originalDimensions: ref.originalDimensions } : {}),
+    ...ref.name !== undefined ? { name: ref.name } : {},
+    ...ref.bytes !== undefined ? { bytes: ref.bytes } : {},
+    ...ref.width !== undefined ? { width: ref.width } : {},
+    ...ref.height !== undefined ? { height: ref.height } : {},
+    ...ref.originalDimensions !== undefined ? { originalDimensions: ref.originalDimensions } : {},
   }
 }
 
@@ -61,7 +61,7 @@ function useImageSrc(attachment: AttachmentRef, load: ImageLoader | undefined): 
     let live = true
     setState({ src: null, failed: false })
     void load(imageRefOf(latest.current)).then(
-      (url) => { if (live) setState({ src: url, failed: false }) },
+      url => { if (live) setState({ src: url, failed: false }) },
       () => { if (live) setState({ src: null, failed: true }) },
     )
     return () => { live = false }
@@ -76,9 +76,8 @@ function factsOf(ref: AttachmentRef, t: ViewKit['t'], fmt: ViewKit['fmt']): Fact
     const rows: Fact[] = []
     if (ref.bytes !== undefined) rows.push({ label: t('attach.size'), value: fmtBytes(ref.bytes) })
     const tokens = estimateFileTokens(ref)
-    if (tokens !== null) {
+    if (tokens !== null)
       rows.push({ label: t('attach.token'), value: `≈${fmt(tokens)}`, tip: t('attach.fileTokensTip') })
-    }
     return rows
   }
   const rows: Fact[] = []
@@ -87,15 +86,13 @@ function factsOf(ref: AttachmentRef, t: ViewKit['t'], fmt: ViewKit['fmt']): Fact
     : null
   if (rawDims !== null) rows.push({ label: t('attach.raw'), value: rawDims })
   const sent = dimsOf(ref.width, ref.height)
-  if (sent !== null) {
+  if (sent !== null)
     rows.push({ label: t('attach.sent'), value: ref.bytes !== undefined ? `${sent} · ${fmtBytes(ref.bytes)}` : sent })
-  }
   const tokens = ref.width !== undefined && ref.height !== undefined
     ? estimateImageTokens(ref.width, ref.height)
     : null
-  if (tokens !== null) {
+  if (tokens !== null)
     rows.push({ label: t('attach.token'), value: `≈${fmt(tokens)}`, tip: t('attach.imageTokensTip', { cap: MAX_IMAGE_TOKENS }) })
-  }
   return rows
 }
 
@@ -179,8 +176,8 @@ export function makeAttachmentSection(kit: ViewKit): AttachmentKit['Section'] {
       }
       setPending(ref.attachmentId)
       setFailed(null)
-      void open(ref).then((taken) => {
-        setPending(cur => (cur === ref.attachmentId ? null : cur))
+      void open(ref).then(taken => {
+        setPending(cur => cur === ref.attachmentId ? null : cur)
         setFailed(taken ? null : ref.attachmentId)
       })
     }, [open])

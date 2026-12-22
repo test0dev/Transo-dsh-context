@@ -16,7 +16,7 @@ export function surfaceSeqOf(rec: CommandRecord): number | undefined {
 export function commandsOf(records: readonly CommandRecord[], archive: readonly SurfaceNode[]): Command[] {
   const goneBySeq = new Map<number, number>()
   for (const n of archive) if (n.gone !== undefined) goneBySeq.set(n.seq, n.gone)
-  return records.map((rec) => {
+  return records.map(rec => {
     const key = surfaceSeqOf(rec)
     const gone = key === undefined ? undefined : goneBySeq.get(key)
     return gone !== undefined && rec.gone === undefined ? { ...rec, gone } : rec
@@ -57,7 +57,7 @@ export function resultTextOf(node: unknown): string | null {
       const blk = b !== null && typeof b === 'object'
         ? b as { type?: unknown; kind?: unknown; text?: unknown; content?: unknown }
         : null
-      const kind = blk !== null ? (typeof blk.type === 'string' ? blk.type : typeof blk.kind === 'string' ? blk.kind : '') : ''
+      const kind = blk !== null ? typeof blk.type === 'string' ? blk.type : typeof blk.kind === 'string' ? blk.kind : '' : ''
       if (kind === 'text' && typeof blk?.text === 'string' && blk.text !== '') out.push(blk.text)
       else if (kind === 'tool-result' && Array.isArray(blk?.content)) walk(blk.content)
     }
@@ -93,7 +93,7 @@ export function matchesQuery(rec: CommandRecord, q: string, program: string | re
 }
 
 export function byLatest(a: CommandRecord, b: CommandRecord): number {
-  return (b.time - a.time) || (b.seq - a.seq)
+  return b.time - a.time || b.seq - a.seq
 }
 
 export function bySlowest(a: CommandRecord, b: CommandRecord): number {
@@ -143,7 +143,7 @@ export function programsOf(views: readonly CommandView[]): ProgramCount[] {
   }
   return [...counts.entries()]
     .map(([name, count]) => ({ name, ...count }))
-    .sort((a, b) => (b.n - a.n) || (a.name < b.name ? -1 : 1))
+    .sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1))
 }
 
 interface CommandAttention {
@@ -162,25 +162,21 @@ export function attentionOf(views: readonly CommandView[]): CommandAttention {
   for (const view of views) {
     const rec = view.rec
     const d = durationOf(rec)
-    if (rec.status !== 'running' && d !== undefined && d >= 1000 && (slowest === undefined || d > slowest.ms)) {
+    if (rec.status !== 'running' && d !== undefined && d >= 1000 && (slowest === undefined || d > slowest.ms))
       slowest = { cmd: rec.cmd ?? '', ms: d }
-    }
-    if (rec.status === 'failed' || rec.status === 'killed') {
+    if (rec.status === 'failed' || rec.status === 'killed')
       for (const program of new Set(view.programs)) failByProgram.set(program, (failByProgram.get(program) ?? 0) + 1)
-    }
     if (rec.background === true) background++
     if (rec.status !== 'running') repeats.set(rec.cmd ?? '', (repeats.get(rec.cmd ?? '') ?? 0) + 1)
   }
   if (slowest !== undefined) out.slowest = slowest
   let failing: { program: string; count: number } | undefined
-  for (const [program, count] of failByProgram) {
+  for (const [program, count] of failByProgram)
     if (failing === undefined || count > failing.count) failing = { program, count }
-  }
   if (failing !== undefined) out.failing = failing
   let top: { cmd: string; count: number } | undefined
-  for (const [cmd, count] of repeats) {
+  for (const [cmd, count] of repeats)
     if (count >= 2 && (top === undefined || count > top.count)) top = { cmd, count }
-  }
   if (top !== undefined) out.repeats = top
   if (background > 0) out.background = background
   return out

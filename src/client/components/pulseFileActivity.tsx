@@ -87,7 +87,7 @@ function FileScopePicker(props: FileScopePickerProps): ReactElement {
   const panelId = `${idBase}-panel`
   const searchable = agents.length > SEARCH_MIN_AGENTS
   const selectedSet = useMemo(
-    () => (selectedAgents === null ? null : new Set(selectedAgents)),
+    () => selectedAgents === null ? null : new Set(selectedAgents),
     [selectedAgents],
   )
   const isChecked = (id: string): boolean => selectedSet === null || selectedSet.has(id)
@@ -189,7 +189,7 @@ function FileScopePicker(props: FileScopePickerProps): ReactElement {
                     type="checkbox"
                     className="lc-pf-check"
                     checked={checked}
-                    onChange={(ev) => { toggle(agent.id, ev.target.checked) }}
+                    onChange={ev => { toggle(agent.id, ev.target.checked) }}
                   />
                   {agent.hue !== undefined ? (
                     <span className="lc-pf-hue" style={{ background: agent.hue }} aria-hidden="true" />

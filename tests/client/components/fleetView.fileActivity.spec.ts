@@ -51,7 +51,7 @@ function makeSnapshot(overrides: { w1Revision?: number } = {}) {
         parentId: 'root', origin: 'subagent', running: false, updatedAt: 8, cwd: '/repo',
         projectionValues: {
           subagent: { mode: 'continuable', label: 'worker-bee' },
-          ...(overrides.w1Revision === undefined ? {} : { contextTimeline: { ...richTimeline(), detailRev: overrides.w1Revision } }),
+          ...overrides.w1Revision === undefined ? {} : { contextTimeline: { ...richTimeline(), detailRev: overrides.w1Revision } },
         },
       },
       w2: {
@@ -89,7 +89,7 @@ function stubRoutes(options: { factFailures?: Set<string> } = {}) {
     } as Response)
     if (target.includes('facts')) {
       const sessionId = body.sessionId ?? ''
-      factsCalls.push(sessionId)
+      if (body.parts?.includes('series') !== true) factsCalls.push(sessionId)
       if (options.factFailures?.has(sessionId) === true) return Promise.resolve({ ok: false, status: 503 } as Response)
       return reply({
         rev: 1,

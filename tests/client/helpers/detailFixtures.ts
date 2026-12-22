@@ -28,7 +28,7 @@ export function slimHead(rev: number, over: Record<string, unknown> = {}): Recor
 }
 
 export function stubDetailFetch(behavior: () => { status?: number; body?: unknown }): void {
-  stubFetch((call) => {
+  stubFetch(call => {
     if (isWatchUrl(call.url)) return jsonReply({ ok: true, value: null })
     const outcome = behavior()
     return jsonReply(outcome.body, outcome.status ?? 200)
@@ -40,7 +40,7 @@ export function DetailProbe(props: {
   value?: unknown
   useProjection?: (key: string) => unknown
 }): ReactElement {
-  const useProjection = props.useProjection ?? ((key: string) => (key === 'contextTimeline' ? props.value : undefined))
+  const useProjection = props.useProjection ?? ((key: string) => key === 'contextTimeline' ? props.value : undefined)
   const source = useTimelineSource({ sessionId: props.sessionId, useProjection })
   const data = source.data
   const cacheReads = data === null ? 'x' : data.requests.map(req => String(req.cacheRead ?? 'x')).join(',')

@@ -96,9 +96,8 @@ export function markMatches(root: HTMLElement, query: string, active: number, sk
     offset += char.length
   }
   const ranges: { from: number; to: number }[] = []
-  for (let at = lower.indexOf(needle); at !== -1 && ranges.length <= FIND_MAX_MATCHES; at = lower.indexOf(needle, at + needle.length)) {
+  for (let at = lower.indexOf(needle); at !== -1 && ranges.length <= FIND_MAX_MATCHES; at = lower.indexOf(needle, at + needle.length))
     ranges.push({ from: lowerStarts[at], to: lowerEnds[at + needle.length - 1] })
-  }
   const capped = ranges.length > FIND_MAX_MATCHES
   if (capped) ranges.pop()
   const full = new Map<Text, string>()
@@ -134,7 +133,7 @@ export function markMatches(root: HTMLElement, query: string, active: number, sk
   return {
     count: ranges.length,
     capped,
-    restore: (changed) => {
+    restore: changed => {
       for (const [node, data] of full) {
         if (changed?.has(node) === true) continue
         if (!node.isConnected || expected.get(node) !== node.data) continue
@@ -193,7 +192,7 @@ export function useMarkSession(options: MarkSessionOptions): ReactElement {
     let current = markMatches(root, needle, active, skip, true)
     restoreRef.current = current.restore
     onFoundRef.current(current.count, current.capped)
-    const observer = new MutationObserver((records) => {
+    const observer = new MutationObserver(records => {
       const changed = new Set<Node>(records.map(record => record.target))
       const old = current
       restoreRef.current = NO_RESTORE
@@ -273,7 +272,7 @@ export function makeRichText(kit: ViewKit): RichKit {
     }, [])
     const onCopy = useCallback(() => {
       if (copied) return
-      void writeClipboard(props.text).then((ok) => {
+      void writeClipboard(props.text).then(ok => {
         if (!ok || !alive.current) return
         setCopied(true)
         timer.current = window.setTimeout(() => { setCopied(false) }, 1200)
@@ -334,13 +333,11 @@ export function makeRichText(kit: ViewKit): RichKit {
       expandNode: t('rich.json.expand'),
       copyButtonTitle: action => t('rich.json.copyOptions', { action }),
     }), [t])
-    const json = useMemo(() => (props.mode === 'json' ? jsonOf(props.text) : null), [props.text, props.mode])
-    if (props.mode === 'json' && json !== null) {
+    const json = useMemo(() => props.mode === 'json' ? jsonOf(props.text) : null, [props.text, props.mode])
+    if (props.mode === 'json' && json !== null)
       return <JsonBody data={json} labels={jsonLabels} />
-    }
-    if (props.mode !== 'raw') {
+    if (props.mode !== 'raw')
       return <div className="lc-ts-desc-md"><Markdown text={props.text} labels={mdLabels} /></div>
-    }
     return <RawText text={props.text} />
   }
 
@@ -365,9 +362,9 @@ export function makeRichText(kit: ViewKit): RichKit {
     }, [open])
 
     const onFound = useCallback((nextCount: number, nextCapped: boolean): void => {
-      setCount(prev => (prev === nextCount ? prev : nextCount))
-      setCapped(prev => (prev === nextCapped ? prev : nextCapped))
-      setActive((current) => {
+      setCount(prev => prev === nextCount ? prev : nextCount)
+      setCapped(prev => prev === nextCapped ? prev : nextCapped)
+      setActive(current => {
         const next = clampActive(current, nextCount)
         return current === next ? current : next
       })

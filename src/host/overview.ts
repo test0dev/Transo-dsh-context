@@ -110,11 +110,11 @@ function scopeOf(value: unknown): ParsedScope {
     : undefined
   return {
     range,
-    ...(calendar === undefined ? {} : { calendar }),
-    ...(coverage === undefined ? {} : { coverage }),
-    ...(day === undefined ? {} : { day }),
-    ...(group === undefined ? {} : { group }),
-    ...(query === undefined ? {} : { query }),
+    ...calendar === undefined ? {} : { calendar },
+    ...coverage === undefined ? {} : { coverage },
+    ...day === undefined ? {} : { day },
+    ...group === undefined ? {} : { group },
+    ...query === undefined ? {} : { query },
   }
 }
 
@@ -150,7 +150,7 @@ function requestOf(body: unknown): ParsedRequest | null {
     : 'skills'
   return {
     part: data.part as OverviewPart,
-    ...(revision === undefined ? {} : { revision }),
+    ...revision === undefined ? {} : { revision },
     scope: scopeOf(data.scope),
     sort,
     page: pageValue === undefined ? 0 : Math.max(0, Math.floor(pageValue)),
@@ -196,15 +196,12 @@ function valueOf(parsed: ParsedRequest, revision: string, cost: CostSource, data
       summary: summaryOf(data.allRows, data.allRows.filter(row => matches(row, redFilters)), redFilters, cost, data.coverage, data.now),
     }
   }
-  if (parsed.part === 'days') {
+  if (parsed.part === 'days')
     return { revision, pricingReady, days: daysOf(data.allRows, cost), today: dayKeyOf(data.now) }
-  }
-  if (parsed.part === 'tally') {
+  if (parsed.part === 'tally')
     return { revision, pricingReady, tally: { field: parsed.tally, stats: tallyStatsOf(data.allRows, parsed.tally) } }
-  }
-  if (parsed.part === 'projects') {
+  if (parsed.part === 'projects')
     return { revision, pricingReady, projects: projectStatsOf(data.allRows) }
-  }
   const sorted = sortOf(data.rows, parsed.sort)
   const paged = pageOf(sorted, parsed.page)
   const page: OverviewPage = {
@@ -320,7 +317,7 @@ export function watchOverviewRoute(
     deps: ['connection', 'sessionQuery', 'sessions', 'sessionProjectionCache', 'sessionProjections'],
     path: OVERVIEW_ROUTE,
     label: 'dsh-context: overview route',
-    handler: (c) => {
+    handler: c => {
       const query = c.get('sessionQuery') as SessionQueryFace
       const cacheFace = cachedFaceOf(c.get('sessionProjectionCache'), c.get('sessionProjections'))
       const projections = c.get('sessionProjections') as SnapshotProjectionsFace
@@ -331,9 +328,8 @@ export function watchOverviewRoute(
         const listed: unknown = await listSessions()
         const entries = scanEntriesOf(listed, getSession)
         const coldIds = new Set<string>()
-        for (const entry of entries) {
+        for (const entry of entries)
           if (!entry.live) coldIds.add(entry.id)
-        }
         return { entries, coldIds, identitiesSynced: false }
       }, () => backfill.version())
 
@@ -361,9 +357,8 @@ export function watchOverviewRoute(
           for (const id of refreshed.changed) dirty.add(id)
         }
         const missing: string[] = []
-        for (const id of coldIds) {
+        for (const id of coldIds)
           if (!identities.has(id)) missing.push(id)
-        }
         if (missing.length > 0) {
           if (missing.length <= INLINE_CAPTURE_MAX) {
             const captured = await cacheOf().capture(missing, host)
@@ -466,19 +461,18 @@ export function watchOverviewRoute(
             for (const id of coldIds) dirty.add(id)
             workerFolded.push(...coldIds)
           } else {
-            for (const id of folded.ids) {
+            for (const id of folded.ids)
               if (coldIds.has(id)) dirty.add(id)
-            }
           }
           if (folded.workerIds !== null) workerFolded.push(...folded.workerIds)
         }
         if (dirty.size > 0) foldEpoch++
         const backfillVersion = backfill.version()
-        const corpusRevision = signaturesOf(entries, entry => (identityMode
+        const corpusRevision = signaturesOf(entries, entry => identityMode
           ? `C${identityKey(identities.get(entry.id))}`
-          : `C${backfillVersion}`))
+          : `C${backfillVersion}`)
         const coverage = backfill.coverage()
-        const issueKey = [...(coverage.failedSessions ?? []), ...(coverage.unreadableSessions ?? [])]
+        const issueKey = [...coverage.failedSessions ?? [], ...coverage.unreadableSessions ?? []]
           .map(entry => `${entry.id}\u0000${entry.reason}`).join('\u0001')
         const coverageKey = `${coverage.complete ? 'c' : 'i'}:${coverage.running ? 'r' : 's'}:${coverage.remaining}:${coverage.failed}:${coverage.unsupported}:${coverage.unreadable}:${coverage.total}:${coverage.covered}:${issueKey}`
         const pricingKey = cost.ready() ? `ready${cost.version?.() ?? 0}` : 'cold'
@@ -492,13 +486,12 @@ export function watchOverviewRoute(
         const timeKey = parsed.part === 'days' ? dayKeyOf(now) ?? '' : dayKeyOf(filters.window.start) ?? ''
         const requestKey = requestKeyOf(parsed, timeKey)
         if (dirty.size === 0 && feed.rowsRevision === expectedRowsRevision && parsed.revision !== undefined
-          && parsed.revision === revision && servedOf(feed, requestKey)) {
+          && parsed.revision === revision && servedOf(feed, requestKey))
           return { revision, unchanged: true }
-        }
         let rows: HostRow[]
-        if (feed.rows !== null && feed.rowsRevision === expectedRowsRevision && sessionsReady && dirty.size === 0) {
+        if (feed.rows !== null && feed.rowsRevision === expectedRowsRevision && sessionsReady && dirty.size === 0)
           rows = feed.rows
-        } else {
+        else {
           const coldFeedLoad = !sessionsReady
           if (!sessionsReady) {
             const cachedSessions = await loadColdSessions(coldIds)
@@ -519,8 +512,8 @@ export function watchOverviewRoute(
           const buildOptions = options.yieldEvery === undefined && options.yieldTo === undefined
             ? {}
             : {
-              ...(options.yieldEvery === undefined ? {} : { yieldEvery: options.yieldEvery }),
-              ...(options.yieldTo === undefined ? {} : { yieldTo: options.yieldTo }),
+              ...options.yieldEvery === undefined ? {} : { yieldEvery: options.yieldEvery },
+              ...options.yieldTo === undefined ? {} : { yieldTo: options.yieldTo },
             }
           const previousSessions = feed.sessions
           const build = options.buildRows ?? buildRows
@@ -532,9 +525,8 @@ export function watchOverviewRoute(
           if (identityMode) {
             const fullSave = coldFeedLoad || [...previousSessions.keys()].some(id => !built.reusableSessions.has(id))
             if ((fullSave || dirty.size > 0 || built.rebuilt > 0)
-              && !await saveCache(coldIds, fullSave, fullSave ? coldIds : new Set([...dirty, ...built.rebuiltIds]))) {
+              && !await saveCache(coldIds, fullSave, fullSave ? coldIds : new Set([...dirty, ...built.rebuiltIds])))
               backfill.request()
-            }
           }
         }
         const value = valueOf(parsed, revision, cost, {

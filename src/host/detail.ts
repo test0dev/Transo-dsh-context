@@ -46,11 +46,11 @@ export function createDetailGate(ctx: Context): DetailChannelGate {
   return {
     live: false,
     retain(key: string, registration: unknown): void {
-      if (registration === null || (typeof registration !== 'object' && typeof registration !== 'function')) return
+      if (registration === null || typeof registration !== 'object' && typeof registration !== 'function') return
       const then = (registration as { then?: unknown }).then
       if (typeof then !== 'function') return
       void Promise.resolve(registration as Promise<unknown>).then(
-        (handle) => {
+        handle => {
           const retained = handleOf(handle)
           if (retained !== undefined) handles.set(key, retained)
         },
@@ -86,7 +86,7 @@ export function watchDetailChannel(
     path: DETAIL_ROUTE,
     label: 'dsh-context: detail route',
     gate,
-    handler: (c) => {
+    handler: c => {
       const sessions = c.get('sessions') as SessionsHostFace | undefined
       const getSession = typeof sessions?.get === 'function' ? sessions.get.bind(sessions) : undefined
       if (getSession === undefined) return
@@ -100,9 +100,8 @@ export function watchDetailChannel(
           ? (body as { sessionId?: unknown }).sessionId
           : undefined
         const headOnly = body !== null && typeof body === 'object' && (body as { head?: unknown }).head === true
-        if (typeof sessionId !== 'string' || sessionId === '') {
+        if (typeof sessionId !== 'string' || sessionId === '')
           return failure('dsh-context/bad-request', 'missing sessionId')
-        }
         try {
           const session = getSession(sessionId)
           if (session !== undefined && session !== null) {

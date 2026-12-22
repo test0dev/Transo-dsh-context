@@ -107,7 +107,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
       <div className="lc-tc-rail">
         <div className="lc-tc-rail-h">{t('tc.byTool')}</div>
         <div className="lc-tc-tools" role="group" aria-label={t('tc.byTool')}>
-          {stats.map((stat) => {
+          {stats.map(stat => {
             const color = nameColorOf(stat.name)
             const share = stat.ms / topMs
             const dur = durationOf(stat.ms, stat.unknown)

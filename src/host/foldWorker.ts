@@ -69,9 +69,8 @@ class OverviewFolder {
       }
       const source = asRecord(data?.source)
       if (eventType === 'user/message' && source?.kind === 'user'
-        && typeof event.time === 'number' && Number.isFinite(event.time)) {
+        && typeof event.time === 'number' && Number.isFinite(event.time))
         this.lastPromptAt = event.time
-      }
     }
   }
 
@@ -81,7 +80,7 @@ class OverviewFolder {
       activity: this.activity.wire.viewSchema.parse(this.activity.wire.view(this.activityState)),
       lastPromptAt: this.lastPromptAt,
       blank: this.blank,
-      ...(this.title === null ? {} : { title: this.title }),
+      ...this.title === null ? {} : { title: this.title },
     }
   }
 }
@@ -95,9 +94,9 @@ export function startFoldWorkerChannel(port: FoldPort | null = parentPort): void
     const data = asRecord(message)
     if (data === null) return
     try {
-      if (data.kind === 'begin') {
+      if (data.kind === 'begin')
         folder = new OverviewFolder(asRecord(data.config) ?? {})
-      } else if (data.kind === 'chunk' && folder !== null && Array.isArray(data.events)) {
+      else if (data.kind === 'chunk' && folder !== null && Array.isArray(data.events)) {
         folder.apply(data.events as SessionEvent[])
         port.postMessage({ kind: 'ack' })
       } else if (data.kind === 'end' && folder !== null) {
@@ -228,11 +227,11 @@ export function createFoldPool(spawnWorker: () => Worker = spawnFoldWorker, opti
         activity: data.activity,
         lastPromptAt: typeof data.lastPromptAt === 'number' && Number.isFinite(data.lastPromptAt) ? data.lastPromptAt : 0,
         blank: data.blank === true,
-        ...(typeof data.title === 'string' && data.title !== '' ? { title: data.title } : {}),
+        ...typeof data.title === 'string' && data.title !== '' ? { title: data.title } : {},
       })
       pump()
     })
-    next.on('error', (error) => {
+    next.on('error', error => {
       fail(error instanceof Error ? error : new Error(String(error)), next)
     })
     next.on('exit', () => {

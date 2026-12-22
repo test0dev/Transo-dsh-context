@@ -163,9 +163,8 @@ export function milestonesOf(
 }
 
 export function milestoneJumpSeq(group: MilestoneGroup): number {
-  for (const entry of group.entries) {
+  for (const entry of group.entries)
     if (!isMetricEntry(entry) && entry.events.length > 0) return entry.events[0].seq
-  }
   return group.targetSeq
 }
 
@@ -190,7 +189,7 @@ export function bandItemsOf(groups: MilestoneGroup[], geometry: MilestoneGeometr
     const local = group.targetIdx - geometry.shownFrom
     const base = geometry.leftPad + (geometry.leftPad > 0 ? BAR_GAP : 0)
     const x = base + local * pitch + (group.anchor === 'bar' ? BAR_W / 2 : -BAR_GAP / 2)
-    items.push({ key: group.key, x, maxIcons: 3, group, ...(x < MS_HEAD_PAD ? { align: 'start' as const } : {}) })
+    items.push({ key: group.key, x, maxIcons: 3, group, ...x < MS_HEAD_PAD ? { align: 'start' as const } : {} })
   }
   items.sort((a, b) => a.x - b.x)
   const packed = packNearby(items)
@@ -259,7 +258,7 @@ function packNearby(items: MilestoneBandItem[]): MilestoneBandItem[] {
       x: owner.x,
       maxIcons: 3,
       group,
-      ...(owner.align !== undefined ? { align: owner.align } : {}),
+      ...owner.align !== undefined ? { align: owner.align } : {},
     }
   }
   return packed
@@ -272,7 +271,7 @@ export function fitBandItemsOf(
 ): MilestoneBandItem[] {
   if (width <= 0) return []
   const span = Math.max(1, denominator)
-  const placed = mergeSameTarget(groups).map((group) => {
+  const placed = mergeSameTarget(groups).map(group => {
     const fraction = (group.targetIdx + (group.anchor === 'bar' ? 0 : -0.5)) / span
     return { group, x: Math.min(width, Math.max(0, fraction * width)) }
   }).sort((a, b) => a.x - b.x)
@@ -282,11 +281,10 @@ export function fitBandItemsOf(
     if (last !== null && item.x - last.to < FIT_CLUSTER_PX) {
       last.members.push(item.group)
       last.to = item.x
-    } else {
+    } else
       buckets.push({ members: [item.group], from: item.x, to: item.x })
-    }
   }
-  const items: MilestoneBandItem[] = buckets.map((bucket) => {
+  const items: MilestoneBandItem[] = buckets.map(bucket => {
     const group = bucket.members.length === 1 ? bucket.members[0] : mergeCluster(bucket.members)
     const x = (bucket.from + bucket.to) / 2
     return {
@@ -294,7 +292,7 @@ export function fitBandItemsOf(
       x,
       maxIcons: 3,
       group,
-      ...(x < MS_HEAD_PAD ? { align: 'start' as const } : x > width - MS_HEAD_PAD ? { align: 'end' as const } : {}),
+      ...x < MS_HEAD_PAD ? { align: 'start' as const } : x > width - MS_HEAD_PAD ? { align: 'end' as const } : {},
     }
   })
   setIconCapacity(items)

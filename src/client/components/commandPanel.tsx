@@ -121,7 +121,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
     type ResultRead = { state: 'loading' } | { state: 'miss' } | { state: 'empty' } | { state: 'failed' } | { state: 'ready'; text: string }
     const [results, setResults] = useState<ReadonlyMap<number, ResultRead>>(() => new Map())
     const remember = (seq: number, read: ResultRead): void => {
-      setResults((cur) => {
+      setResults(cur => {
         const next = new Map(cur)
         next.delete(seq)
         next.set(seq, read)
@@ -135,7 +135,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
       const fetchContent = props.fetchContent
       if (openTarget === undefined || fetchContent === undefined) return
       let live = true
-      setResults((cur) => {
+      setResults(cur => {
         if (cur.has(openTarget)) return cur
         const next = new Map(cur)
         next.set(openTarget, { state: 'loading' })
@@ -143,7 +143,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
         return next
       })
       void fetchContent(openTarget).then(
-        (node) => {
+        node => {
           if (!live) return
           const text = node === null ? null : resultTextOf(node)
           remember(openTarget, node === null ? { state: 'miss' } : text === null ? { state: 'empty' } : { state: 'ready', text })
@@ -157,12 +157,12 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
     const views = useMemo(() => viewsOf(commands, props.workspace), [commands, props.workspace])
     const searched = useMemo(() => views.filter(view => matchesQuery(view.rec, q, view.programs)), [views, q])
     const picked = useMemo(
-      () => (programPick === null ? searched : searched.filter(view => view.programs.includes(programPick))),
+      () => programPick === null ? searched : searched.filter(view => view.programs.includes(programPick)),
       [searched, programPick],
     )
     const scoped = useMemo(() => picked.filter(view => matchesFilter(view.rec, filter)), [picked, filter])
     const shown = useMemo(
-      () => scoped.slice().sort((a, b) => (sort === 'slowest' ? bySlowest(a.rec, b.rec) : byLatest(a.rec, b.rec))),
+      () => scoped.slice().sort((a, b) => sort === 'slowest' ? bySlowest(a.rec, b.rec) : byLatest(a.rec, b.rec)),
       [scoped, sort],
     )
     const fallbackTally = useMemo(() => tallyOfCommands(commands), [commands])
@@ -341,7 +341,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
               ) : null}
             </div>
             <div className="lc-cmd-progs-list" role="group" aria-label={t('cmds.rail.top', { n: programs.length })}>
-              {shownPrograms.map((p) => {
+              {shownPrograms.map(p => {
                 const color = nameColorOf(p.name)
                 return (
                   <button
@@ -408,7 +408,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
       const result = target !== undefined ? results.get(target) : undefined
       const factsEl = facts.length > 0 ? <div className="lc-cmd-detail-facts">{facts}</div> : null
       const stampSuffix = stamp !== null ? ` · ${t('browser.stepAt', { t: stamp.turn, s: stamp.step })}` : ''
-      const resultCard = target !== undefined && props.fetchContent !== undefined ? (
+      const resultCard = target !== undefined && props.fetchContent !== undefined ?
         result?.state === 'ready' ? (
           <FindCard
             label={t('block.result')}
@@ -432,7 +432,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
             {factsEl}
           </Section>
         )
-      ) : null
+        : null
       return (
         <div className="lc-cmd-detail" id={bodyId}>
           <FindCard
@@ -484,7 +484,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
               aria-expanded={open}
               {...(open ? { 'aria-controls': bodyId } : {})}
               aria-label={t(open ? 'fleet.collapse' : 'fleet.expand')}
-              onClick={(ev) => { ev.stopPropagation(); toggle() }}
+              onClick={ev => { ev.stopPropagation(); toggle() }}
             >
               <span className={`lc-br-chev${open ? ' lc-br-chev-on' : ''}`} />
               <span className={`lc-cmd-st lc-cmd-st-${st.cls}`} title={st.tip}>{st.glyph}</span>
@@ -520,7 +520,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
                   className="lc-cmd-time lc-cmd-time-link"
                   title={t('cmds.revealTip') + stampSuffix}
                   aria-label={t('cmds.act.reveal') + stampSuffix}
-                  onClick={(ev) => {
+                  onClick={ev => {
                     ev.stopPropagation()
                     props.onLocate?.(rec)
                   }}
@@ -549,7 +549,7 @@ export function makeCommandPanel(kit: ViewKit): ComponentType<CommandPanelProps>
                 type="button"
                 className={`lc-gran-btn lc-cmd-chip-${f}${filter === f ? ' lc-gran-on' : ''}`}
                 aria-pressed={filter === f}
-                onClick={() => { setFilter(cur => (cur === f ? 'all' : f)) }}
+                onClick={() => { setFilter(cur => cur === f ? 'all' : f) }}
               >
                 {t(`cmds.filter.${f}`)}
                 <b className="lc-fa-n">{fmt(counts[f])}</b>

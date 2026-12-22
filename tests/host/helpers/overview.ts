@@ -156,15 +156,15 @@ function numOf(value: unknown): number {
 }
 
 export function fakeCost(ready: boolean | (() => boolean)): CostSource {
-  const readyOf = (): boolean => (typeof ready === 'function' ? ready() : ready)
+  const readyOf = (): boolean => typeof ready === 'function' ? ready() : ready
   return {
     ready: readyOf,
-    read: (usage) => {
+    read: usage => {
       const readyNow = readyOf()
       return { usd: readyNow ? costOfUsage(usage) : null, ready: readyNow }
     },
-    usd: (usage) => (readyOf() ? costOfUsage(usage) : null),
-    complete: (usage) => readyOf() && usage !== null && costOfUsage(usage) !== null,
+    usd: usage => readyOf() ? costOfUsage(usage) : null,
+    complete: usage => readyOf() && usage !== null && costOfUsage(usage) !== null,
   }
 }
 
@@ -242,11 +242,10 @@ function fakeOverviewCache(state: Harness['state']): FakeOverviewCache {
       }
       return { sessions, identities, rebuild }
     },
-    probe: async (ids) => {
+    probe: async ids => {
       const warm = new Set<string>()
-      for (const id of ids) {
+      for (const id of ids)
         if (state.cachedSessions.has(id)) warm.add(id)
-      }
       return { warm, identities: new Map(state.cachedIdentities), rebuild: new Set(state.diskRebuild) }
     },
     refresh: async (ids, known, host) => {
@@ -269,7 +268,7 @@ function fakeOverviewCache(state: Harness['state']): FakeOverviewCache {
       }
       return out
     },
-    save: async (records) => {
+    save: async records => {
       cache.saveCalls++
       state.savedRecords = [...records]
       return true
@@ -290,10 +289,10 @@ export function recordOf(id: string, options: { live?: boolean; cwd?: string; no
       id,
       version: options.version ?? 4,
       createdAt: options.createdAt ?? 1,
-      ...(options.noCwd === true ? {} : { cwd: options.cwd ?? `/repo/${id}` }),
+      ...options.noCwd === true ? {} : { cwd: options.cwd ?? `/repo/${id}` },
       isSeeded: false,
-      ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),
-      ...(options.origin === undefined ? {} : { origin: options.origin }),
+      ...options.parentSession === undefined ? {} : { parentSession: options.parentSession },
+      ...options.origin === undefined ? {} : { origin: options.origin },
     },
     live: options.live === true,
     persisted: true,
@@ -334,14 +333,14 @@ export function timelineOf(options: {
     ok: true,
     current: currentOf(options.total ?? 100),
     contextWindow: options.contextWindow ?? 128_000,
-    ...(options.maxOutputTokens === undefined ? {} : { maxOutputTokens: options.maxOutputTokens }),
-    ...(options.model === undefined ? {} : { model: options.model }),
+    ...options.maxOutputTokens === undefined ? {} : { maxOutputTokens: options.maxOutputTokens },
+    ...options.model === undefined ? {} : { model: options.model },
     counts: { turns: options.turns ?? 2, steps: options.steps ?? 3, injects: 0, compactions: 0, prunes: 0 },
-    ...(options.cost === undefined ? {} : { cost: options.cost }),
-    ...(options.timing === undefined ? {} : { timing: options.timing }),
-    ...(options.timingDays === undefined ? {} : { timingDays: options.timingDays }),
-    ...(options.tokenDays === undefined ? {} : { tokenDays: options.tokenDays }),
-    ...(options.lastUser === undefined ? {} : { lastUser: options.lastUser }),
+    ...options.cost === undefined ? {} : { cost: options.cost },
+    ...options.timing === undefined ? {} : { timing: options.timing },
+    ...options.timingDays === undefined ? {} : { timingDays: options.timingDays },
+    ...options.tokenDays === undefined ? {} : { tokenDays: options.tokenDays },
+    ...options.lastUser === undefined ? {} : { lastUser: options.lastUser },
     generatedReasoning: 5,
     generatedAnswerTokens: 7,
     generatedCallTokens: 2,
@@ -381,14 +380,14 @@ export function dayOf(tokens: number, requests: number, options: {
   return {
     tokens,
     requests,
-    ...(options.cost === undefined ? {} : { cost: options.cost }),
-    ...(options.turns === undefined ? {} : { turns: options.turns }),
-    ...(options.toolCalls === undefined ? {} : { toolCalls: options.toolCalls }),
-    ...(options.toolsMs === undefined ? {} : { toolsMs: options.toolsMs }),
-    ...(options.wallMs === undefined ? {} : { wallMs: options.wallMs }),
-    ...(options.skills === undefined ? {} : { skills: Object.fromEntries(options.skills.map(name => [name, { n: 1, last: 10 }])) }),
-    ...(options.tools === undefined ? {} : { tools: Object.fromEntries(options.tools.map(name => [name, { n: 1, last: 20 }])) }),
-    ...(options.cmds === undefined ? {} : { cmds: Object.fromEntries(options.cmds.map(name => [name, { n: 1, last: 30 }])) }),
+    ...options.cost === undefined ? {} : { cost: options.cost },
+    ...options.turns === undefined ? {} : { turns: options.turns },
+    ...options.toolCalls === undefined ? {} : { toolCalls: options.toolCalls },
+    ...options.toolsMs === undefined ? {} : { toolsMs: options.toolsMs },
+    ...options.wallMs === undefined ? {} : { wallMs: options.wallMs },
+    ...options.skills === undefined ? {} : { skills: Object.fromEntries(options.skills.map(name => [name, { n: 1, last: 10 }])) },
+    ...options.tools === undefined ? {} : { tools: Object.fromEntries(options.tools.map(name => [name, { n: 1, last: 20 }])) },
+    ...options.cmds === undefined ? {} : { cmds: Object.fromEntries(options.cmds.map(name => [name, { n: 1, last: 30 }])) },
   }
 }
 
@@ -435,9 +434,9 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
       return options.listSessions === undefined ? state.records : options.listSessions()
     },
   })
-  if (options.noColdFaces === true) {
+  if (options.noColdFaces === true)
     ctx.provide('sessionProjectionCache', {})
-  } else {
+  else {
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (header: { id?: string }) => {
         if (cacheMode.throwCached) throw new Error('cache read failed')
@@ -448,15 +447,15 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
       },
     })
   }
-  if (options.sessionsWithoutGet === true) {
+  if (options.sessionsWithoutGet === true)
     ctx.provide('sessions', {})
-  } else if (options.sessionsGetThrows === true) {
+  else if (options.sessionsGetThrows === true)
     ctx.provide('sessions', { get: () => { throw new Error('registry broke') } })
-  } else {
+  else {
     ctx.provide('sessions', {
-      get: (id: string) => (state.liveSeq[id] === undefined
+      get: (id: string) => state.liveSeq[id] === undefined
         ? undefined
-        : options.liveNoSeq === true ? { id } : { id, seq: state.liveSeq[id] }),
+        : options.liveNoSeq === true ? { id } : { id, seq: state.liveSeq[id] },
     })
   }
   ctx.provide('sessionProjections', {
@@ -476,21 +475,20 @@ export function boot(options: BootOptions = {}): Promise<Harness> {
     : (options.cache as FakeOverviewCache | undefined) ?? fakeOverviewCache(state)
   const routeOptions = {
     scanTtlMs: options.scanTtlMs ?? 0,
-    ...(options.servedKeysMax === undefined ? {} : { servedKeysMax: options.servedKeysMax }),
-    ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
-    ...(options.captureDelayMs === undefined ? {} : { captureDelayMs: options.captureDelayMs }),
-    ...(options.capturePollMs === undefined ? {} : { capturePollMs: options.capturePollMs }),
-    ...(options.yieldEvery === undefined ? {} : { yieldEvery: options.yieldEvery }),
-    ...(options.yieldTo === undefined ? {} : { yieldTo: options.yieldTo }),
-    ...(options.buildRows === undefined ? {} : { buildRows: options.buildRows }),
-    ...(options.cachePath === undefined ? {} : { cachePath: options.cachePath }),
-    ...(cache === null ? {} : { cache }),
+    ...options.servedKeysMax === undefined ? {} : { servedKeysMax: options.servedKeysMax },
+    ...options.idleMs === undefined ? {} : { idleMs: options.idleMs },
+    ...options.captureDelayMs === undefined ? {} : { captureDelayMs: options.captureDelayMs },
+    ...options.capturePollMs === undefined ? {} : { capturePollMs: options.capturePollMs },
+    ...options.yieldEvery === undefined ? {} : { yieldEvery: options.yieldEvery },
+    ...options.yieldTo === undefined ? {} : { yieldTo: options.yieldTo },
+    ...options.buildRows === undefined ? {} : { buildRows: options.buildRows },
+    ...options.cachePath === undefined ? {} : { cachePath: options.cachePath },
+    ...cache === null ? {} : { cache },
   }
   const dispose = watchOverviewRoute(ctx, fakeCost(() => state.costReady), fakeBackfill(state), routeOptions)
   return (async () => {
-    for (let index = 0; index < 300 && !routes.has(OVERVIEW_ROUTE); index++) {
+    for (let index = 0; index < 300 && !routes.has(OVERVIEW_ROUTE); index++)
       await new Promise(resolve => setTimeout(resolve, 1))
-    }
     assert.ok(routes.has(OVERVIEW_ROUTE), 'the overview route registered')
     return { ctx, routes, dispose, warm: () => dispose.warm(), cache: cache as FakeOverviewCache, calls, cacheMode, state }
   })()

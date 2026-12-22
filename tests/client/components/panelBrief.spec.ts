@@ -16,7 +16,7 @@ afterEach(() => { vi.resetAllMocks() })
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => { resolve = done })
+  const promise = new Promise<T>(done => { resolve = done })
   return { promise, resolve }
 }
 
@@ -145,7 +145,7 @@ describe('briefTipRowsOf', () => {
     response: BriefRowFacts['response'],
     inputs: BriefNodeFacts[] = [],
     extra: Partial<BriefRowFacts> = {},
-  ): BriefRowFacts => ({ seq: 3, inputs, ...extra, ...(response === undefined ? {} : { response }) })
+  ): BriefRowFacts => ({ seq: 3, inputs, ...extra, ...response === undefined ? {} : { response } })
 
   test('maps the opener, category items, calls fallback, and hidden count', () => {
     const lines = briefTipRowsOf(rowOf({ seq: 3, cat: 'assistant', tag: 'read › edit' }, [

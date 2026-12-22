@@ -38,7 +38,7 @@ type CollectionPart = 'nodes' | 'archive' | 'files' | 'spans'
 type CollectionState = 'loading' | 'ready' | 'failed'
 
 function emptyDetail(rev: number, head?: ContextTimeline, requests?: RequestRecord[]): ContextTimelineDetail {
-  return { rev, ...(head === undefined ? {} : { head }), requests: requests ?? [], events: [], nodes: [], droppedNodes: 0, archive: [] }
+  return { rev, ...head === undefined ? {} : { head }, requests: requests ?? [], events: [], nodes: [], droppedNodes: 0, archive: [] }
 }
 
 function seriesHasBreakdown(series: readonly RequestRecord[]): boolean {
@@ -95,10 +95,10 @@ function mergeFactsInto(detail: ContextTimelineDetail, facts: FactsRead): Contex
   const parts = facts.parts
   const next: ContextTimelineDetail = {
     ...detail,
-    ...(parts.requests === undefined ? {} : { requests: parts.requests }),
-    ...(parts.systemArchive === undefined ? {} : { systemArchive: parts.systemArchive }),
-    ...(parts.events === undefined ? {} : { events: parts.events }),
-    ...(parts.nodes === undefined
+    ...parts.requests === undefined ? {} : { requests: parts.requests },
+    ...parts.systemArchive === undefined ? {} : { systemArchive: parts.systemArchive },
+    ...parts.events === undefined ? {} : { events: parts.events },
+    ...parts.nodes === undefined
       ? {}
       : {
         nodes: parts.nodes.nodes,
@@ -106,14 +106,14 @@ function mergeFactsInto(detail: ContextTimelineDetail, facts: FactsRead): Contex
         archive: parts.nodes.archive,
         surfaceFloor: parts.nodes.surfaceFloor,
         archiveFloor: parts.nodes.archiveFloor,
-      }),
-    ...(parts.files === undefined
+      },
+    ...parts.files === undefined
       ? {}
-      : { fileOps: parts.files.fileOps, fileOpsFloor: parts.files.fileOpsFloor }),
-    ...(parts.commands === undefined
+      : { fileOps: parts.files.fileOps, fileOpsFloor: parts.files.fileOpsFloor },
+    ...parts.commands === undefined
       ? {}
-      : { commands: parts.commands.commands, commandsFloor: parts.commands.commandsFloor, commandStats: parts.commands.commandStats }),
-    ...(parts.spans === undefined ? {} : { spans: parts.spans }),
+      : { commands: parts.commands.commands, commandsFloor: parts.commands.commandsFloor, commandStats: parts.commands.commandStats },
+    ...parts.spans === undefined ? {} : { spans: parts.spans },
   }
   return next
 }
@@ -340,9 +340,8 @@ export class DetailStore {
       if (old !== null && state === 'ready') {
         const tail = await this.refreshCollection(history, part, old, options)
         rows = tail === 'reload' ? await loadAllHistory<HistoryRow>(history, part, options) : tail
-      } else {
+      } else
         rows = await loadAllHistory<HistoryRow>(history, part, options)
-      }
     } catch {
       rows = null
     }
@@ -399,9 +398,8 @@ export class DetailStore {
   private retryCollections(): void {
     for (const part of ['archive', 'nodes', 'files', 'spans'] as const) {
       const state = this.collectionStates.get(part)
-      if (state === 'failed' || (state === 'ready' && this.collectionRevs.get(part) !== this.acceptedRev)) {
+      if (state === 'failed' || state === 'ready' && this.collectionRevs.get(part) !== this.acceptedRev)
         this.pendingCollections.add(part)
-      }
     }
     this.runCollectionQueue()
   }
@@ -416,9 +414,8 @@ export class DetailStore {
   private queueCollectionRefresh(): void {
     this.archiveKnownRev = -1
     this.archiveChangedAt = -1
-    for (const part of ['archive', 'nodes', 'files', 'spans'] as const) {
+    for (const part of ['archive', 'nodes', 'files', 'spans'] as const)
       if (this.collectionRevs.has(part) || this.collectionStates.get(part) === 'failed') this.pendingCollections.add(part)
-    }
     this.runCollectionQueue()
   }
 
@@ -498,7 +495,7 @@ export class DetailStore {
     this.fetchWantedParts()
   }
 
-  readonly subscribe = (fn: () => void): (() => void) => {
+  readonly subscribe = (fn: () => void): () => void => {
     this.listeners.add(fn)
     if (this.parked) {
       this.parked = false
@@ -699,9 +696,8 @@ export class DetailStore {
         read = await facts.core()
       } catch (error: unknown) {
         threw = true
-        if (error instanceof RouteError && error.status === 404) {
+        if (error instanceof RouteError && error.status === 404)
           return { detail: await this.legacyRead(), disable: true }
-        }
       }
       if (!threw) {
         if (read === null) {
@@ -709,9 +705,8 @@ export class DetailStore {
           return { detail, disable: detail === null }
         }
         if (!('parts' in read)) return { detail: read, disable: true }
-        if ('missing' in read && read.missing?.includes('series') === true) {
+        if ('missing' in read && read.missing?.includes('series') === true)
           return { detail: await this.legacyRead(), disable: true }
-        }
         return { detail: this.withHistory(detailFromFacts(read, this.detail)), disable: false }
       }
     }
@@ -893,23 +888,22 @@ export function detailBytesOf(detail: ContextTimelineDetail): number {
     + (detail.spans?.length ?? 0) * WIRE_BYTES.span
   for (const event of detail.events) {
     bytes += textBytes(event.name) + textBytes(event.detail) + textBytes(event.agent)
-    if (event.items !== undefined) {
+    if (event.items !== undefined)
       for (const item of event.items) bytes += textBytes(item)
-    }
   }
   return bytes
 }
 
 const stores = makeRetentionCache<string, DetailStore>('detailStores', {
   sizeOf: store => store.byteSize,
-  weightOf: store => (store.hasPayload ? 1 : 0),
+  weightOf: store => store.hasPayload ? 1 : 0,
   evictable: store => !store.active,
-  onEvict: (store) => { store.release() },
+  onEvict: store => { store.release() },
 })
 
-subscribeInvalidations((event) => {
+subscribeInvalidations(event => {
   if (event.kind !== 'pricing') return
-  stores.forEach((store) => { store.refresh() })
+  stores.forEach(store => { store.refresh() })
 })
 
 export function detailStoreOf(sessionId: string): DetailStore {

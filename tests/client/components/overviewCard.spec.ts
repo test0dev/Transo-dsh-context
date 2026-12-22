@@ -210,9 +210,8 @@ afterEach(() => {
 describe('skillColorOf', () => {
   test('the palette pick is stable and palette-bound', () => {
     assert.equal(skillColorOf('tdd'), 'var(--color-green-500)')
-    for (const name of ['tdd', 'grill-me', 'ponytail', 'ask-matt', 'a']) {
+    for (const name of ['tdd', 'grill-me', 'ponytail', 'ask-matt', 'a'])
       assert.ok(skillColorOf(name).startsWith('var(--color-'), name)
-    }
   })
 })
 
@@ -250,7 +249,7 @@ describe('OverviewSkills', () => {
     const m = await mount(h(Skills, {
       stats: [statOf('tdd', 2, NOW), statOf('grill-me', 1, NOW)],
       selected: 'tdd',
-      onSelect: (name) => { picks.push(name) },
+      onSelect: name => { picks.push(name) },
     }))
     const rows = queryAll<HTMLButtonElement>(m.container, 'button.lc-ov-tally')
     assert.ok((rows[0].parentElement as HTMLElement).className.includes('lc-ov-skill-unit'), 'the pinned row’s wrapper carries the ring')
@@ -313,7 +312,7 @@ describe('OverviewSkills', () => {
     const chipOf = async (row: Element): Promise<string> => {
       await hover(row)
       const chip = bubble()?.querySelector('.lc-skilld-chip')
-      return chip === null || chip === undefined ? '' : (chip.textContent ?? '')
+      return chip === null || chip === undefined ? '' : chip.textContent ?? ''
     }
     assert.equal(await chipOf(rows[0]), 'Project')
     assertElementText(bubble()!, '.lc-skilld-hint', 'Click again to release the filter', 'the pinned row’s hint')
@@ -370,7 +369,7 @@ describe('OverviewSkills', () => {
     vi.useFakeTimers()
     try {
       const writes: string[] = []
-      setSkillCopier(async (path) => { writes.push(path) })
+      setSkillCopier(async path => { writes.push(path) })
       const m = await mount(h(Skills, {
         stats: [statOf('tdd', 2, NOW, 2), statOf('grill-me', 1, NOW)],
         selected: 'tdd',
@@ -645,7 +644,7 @@ describe('OverviewTally', () => {
       kind: 'tool',
       stats: [statOf('read', 3, NOW), statOf('grep', 1, NOW)],
       selected: 'read',
-      onSelect: (name) => { picks.push(name) },
+      onSelect: name => { picks.push(name) },
     }))
     const rows = queryAll<HTMLButtonElement>(m.container, 'button.lc-ov-tally')
     assert.equal(rows[0].getAttribute('aria-pressed'), 'true')

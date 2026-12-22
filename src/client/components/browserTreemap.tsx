@@ -173,13 +173,12 @@ export function makeBrowserTreemap(kit: ViewKit): (props: BrowserTreemapProps) =
       if (props.onHoverKey !== undefined) props.onHoverKey(null)
     }
 
-    if (cats.length === 0) {
+    if (cats.length === 0)
       return <div className="lc-map-empty">{props.emptyLabel ?? t('browser.mapEmpty')}</div>
-    }
 
     return (
       <div className={`lc-map${tip !== null ? ' lc-map-dim' : ''}`} ref={wrapRef} onMouseLeave={leave}>
-        {tree.map((lc) => {
+        {tree.map(lc => {
           const c = lc.c
           const frameCls = `lc-map-cat${
             props.openCat === c.cat ? ' lc-map-cat-open' : ''
@@ -205,7 +204,7 @@ export function makeBrowserTreemap(kit: ViewKit): (props: BrowserTreemapProps) =
                   </button>
                 )
                 : null}
-              {lc.blocks.map((lb) => {
+              {lc.blocks.map(lb => {
                 const b = lb.b
                 const alpha = Math.round(14 + 30 * Math.sqrt(b.tokens / c.tokens))
                 const on = tipKey === b.key

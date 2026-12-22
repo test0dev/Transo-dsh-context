@@ -52,21 +52,18 @@ export function makeNodeRowOf(
         preview = (n.text !== undefined && n.text !== '' ? n.text : null)
           ?? blockSummaryOf(conv, workspace)
           ?? t('node.empty')
-      } else if (n.text === undefined || n.text === '') {
+      } else if (n.text === undefined || n.text === '')
         preview = blockSummaryOf(conv, workspace) ?? preview
-      }
     } else if (n.cat === 'user') {
       const attCount = attachmentsIn(conv?.content).length
-      if (attCount > 0 && openElem !== `n${n.seq}`) {
+      if (attCount > 0 && openElem !== `n${n.seq}`)
         tag = t('attach.title') + (attCount > 1 ? ` ×${String(attCount)}` : '')
-      }
     } else {
       tag = formLabelOf(t, n.form)
-      if (id !== '') {
+      if (id !== '')
         preview = id
-      } else if (n.text !== undefined && n.text !== '') {
+      else if (n.text !== undefined && n.text !== '')
         preview = n.form === 'snapshot' ? t('node.snapshot') + n.text : n.text
-      }
       if (n.agent !== undefined) preview = `${preview} · ${n.agent}`
     }
     return {
@@ -84,7 +81,7 @@ export function makeNodeRowOf(
 
 export function rowMatches(r: NodeRow, q: string): boolean {
   return (r.tag ?? '').toLowerCase().includes(q) || r.preview.toLowerCase().includes(q)
-    || (typeof r.n.text === 'string' && r.n.text.toLowerCase().includes(q))
+    || typeof r.n.text === 'string' && r.n.text.toLowerCase().includes(q)
     || r.reasoning.toLowerCase().includes(q)
 }
 
@@ -156,7 +153,7 @@ export function catToolsModelOf(
   const contentByName = new Map(content?.tools.map(row => [row.name, row] as const) ?? [])
   const q = query.trim().toLowerCase()
   const shown = tools
-    .filter((tool) => {
+    .filter(tool => {
       if (q === '') return true
       if (tool.name.toLowerCase().includes(q)) return true
       if ((tool.plugin ?? '').toLowerCase().includes(q)) return true
@@ -166,10 +163,10 @@ export function catToolsModelOf(
         || schemaText(row.schema).toLowerCase().includes(q)
     })
     .sort((a, b) => sort === 'count'
-      ? (hitsOf(b) - hitsOf(a) || (a.name < b.name ? -1 : 1))
+      ? hitsOf(b) - hitsOf(a) || (a.name < b.name ? -1 : 1)
       : sort === 'size'
         ? b.tokens - a.tokens
-        : (a.name < b.name ? -1 : 1))
+        : a.name < b.name ? -1 : 1)
   const allPrices = tools.reduce((sum, tool) => sum + tool.tokens, 0)
   const shownPrices = shown.reduce((sum, tool) => sum + tool.tokens, 0)
   /* v8 ignore next 1 */

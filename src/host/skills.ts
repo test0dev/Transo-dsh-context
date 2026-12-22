@@ -14,7 +14,7 @@ interface SkillRegistryLike {
 }
 
 async function disposeOf(resource: unknown): Promise<void> {
-  if (resource === null || (typeof resource !== 'object' && typeof resource !== 'function')) return
+  if (resource === null || typeof resource !== 'object' && typeof resource !== 'function') return
   try {
     const asyncDispose = (resource as { [Symbol.asyncDispose]?: unknown })[Symbol.asyncDispose]
     if (typeof asyncDispose === 'function') {
@@ -33,8 +33,8 @@ function skillInfoOf(value: unknown): SkillInfo | null {
   return {
     name: record.name,
     description: typeof record.description === 'string' ? record.description : '',
-    ...(typeof record.path === 'string' && record.path !== '' ? { path: record.path } : {}),
-    ...(typeof record.source === 'string' && record.source !== '' ? { source: record.source } : {}),
+    ...typeof record.path === 'string' && record.path !== '' ? { path: record.path } : {},
+    ...typeof record.source === 'string' && record.source !== '' ? { source: record.source } : {},
   }
 }
 
@@ -60,7 +60,7 @@ async function sessionViewOf(
     const header = asRecord(obs?.header)
     const cwd = stringOf(header?.cwd)
     const agentPreset = stringOf(header?.agentPreset)
-    return { ...(cwd === undefined ? {} : { cwd }), ...(agentPreset === undefined ? {} : { agentPreset }) }
+    return { ...cwd === undefined ? {} : { cwd }, ...agentPreset === undefined ? {} : { agentPreset } }
   } finally {
     await disposeOf(observation)
   }
@@ -85,9 +85,8 @@ async function resolveRegistry(
   }
   if (live !== undefined && live !== null && typeof presets?.serviceFor === 'function') {
     const scoped = asRecord((presets.serviceFor as (agent: unknown, name: string) => unknown).call(presets, live, 'skills'))
-    if (scoped !== null && typeof scoped.list === 'function') {
+    if (scoped !== null && typeof scoped.list === 'function')
       return { registry: scoped as unknown as SkillRegistryLike, scope: live, lease: undefined }
-    }
   }
   const registry = asRecord(ctx.get('skills'))
   if (registry === null || typeof registry.list !== 'function') return null
@@ -122,8 +121,8 @@ export function watchSkillCatalog(ctx: Context, coldReads: ColdReadGate = makeCo
         if (resolved !== null) {
           lease = resolved.lease
           const listed: unknown = await resolved.registry.list({
-            ...(cwd === undefined ? {} : { cwd }),
-            ...(resolved.scope === undefined ? {} : { scope: resolved.scope }),
+            ...cwd === undefined ? {} : { cwd },
+            ...resolved.scope === undefined ? {} : { scope: resolved.scope },
           })
           const rows = Array.isArray(listed) ? listed : []
           const skills: SkillInfo[] = []

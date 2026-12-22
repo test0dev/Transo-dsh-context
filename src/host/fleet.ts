@@ -198,7 +198,7 @@ function delegationOf(seq: number, data: Record<string, unknown>): FleetDelegati
     time: data.childCreatedAt,
     to: data.childId,
     mode,
-    ...(typeof data.label === 'string' && data.label !== '' ? { label: data.label } : {}),
+    ...typeof data.label === 'string' && data.label !== '' ? { label: data.label } : {},
   }
 }
 
@@ -211,7 +211,7 @@ function teamDelegationOf(seq: number, time: number, data: Record<string, unknow
     time,
     to: member.id,
     mode: 'continuable',
-    ...(typeof member.description === 'string' && member.description !== '' ? { label: member.description } : {}),
+    ...typeof member.description === 'string' && member.description !== '' ? { label: member.description } : {},
   }
 }
 
@@ -233,9 +233,8 @@ function capsOf(mode: FleetDetailMode): FleetCaps {
       listMax: Number.POSITIVE_INFINITY,
     }
   }
-  if (mode === 'history') {
+  if (mode === 'history')
     return { promptMax: PROMPT_TEXT_MAX, replyMax: REPLY_TEXT_MAX, messageMax: MESSAGE_TEXT_MAX, listMax: Number.POSITIVE_INFINITY }
-  }
   return { promptMax: PROMPT_TEXT_MAX, replyMax: REPLY_TEXT_MAX, messageMax: MESSAGE_TEXT_MAX, listMax: MESSAGES_MAX }
 }
 
@@ -256,7 +255,7 @@ class FleetFold {
   constructor(private readonly caps: FleetCaps) {}
 
   private memberFactOf(id: string, name: string | undefined, createdAt: number): MemberFact {
-    return { id, createdAt, ...(name === undefined ? {} : { name }) }
+    return { id, createdAt, ...name === undefined ? {} : { name } }
   }
 
   private catalogMemberOf(seq: number, data: Record<string, unknown>): void {
@@ -267,7 +266,7 @@ class FleetFold {
     this.catalogFacts.set(fact.id, {
       ...fact,
       mode: delegation.mode,
-      ...(delegation.label !== undefined ? { label: delegation.label } : {}),
+      ...delegation.label !== undefined ? { label: delegation.label } : {},
     })
   }
 
@@ -281,8 +280,8 @@ class FleetFold {
     this.teamFacts.set(fact.id, {
       ...fact,
       mode: 'continuable',
-      ...(description === undefined ? {} : { description }),
-      ...(phase === undefined ? {} : { phase }),
+      ...description === undefined ? {} : { description },
+      ...phase === undefined ? {} : { phase },
     })
   }
 
@@ -391,13 +390,13 @@ class FleetFold {
   serve(): FleetDetail {
     const messages = this.messages.slice().sort((a, b) => b.seq - a.seq)
     return {
-      ...(this.descriptor !== undefined ? { descriptor: this.descriptor } : {}),
-      ...(this.initialPrompt !== undefined ? { initialPrompt: this.initialPrompt } : {}),
-      ...(this.lastReply !== null ? { lastReply: this.lastReply } : {}),
-      ...(this.roster.size > 0 ? { roster: [...this.roster.values()] } : {}),
-      ...(this.delegationAt.size > 0 ? { delegations: [...this.delegationAt.values()].sort((a, b) => a.seq - b.seq) } : {}),
+      ...this.descriptor !== undefined ? { descriptor: this.descriptor } : {},
+      ...this.initialPrompt !== undefined ? { initialPrompt: this.initialPrompt } : {},
+      ...this.lastReply !== null ? { lastReply: this.lastReply } : {},
+      ...this.roster.size > 0 ? { roster: [...this.roster.values()] } : {},
+      ...this.delegationAt.size > 0 ? { delegations: [...this.delegationAt.values()].sort((a, b) => a.seq - b.seq) } : {},
       messages,
-      ...(this.total > messages.length ? { messagesTotal: this.total } : {}),
+      ...this.total > messages.length ? { messagesTotal: this.total } : {},
       truncated: this.truncated,
     }
   }
@@ -451,7 +450,7 @@ function reusable(
 ): boolean {
   if (live) {
     if (!entry.live || events.length < entry.count) return false
-    return entry.count === 0 || ((events[entry.count - 1] as { seq?: unknown } | null)?.seq === entry.cursor)
+    return entry.count === 0 || (events[entry.count - 1] as { seq?: unknown } | null)?.seq === entry.cursor
   }
   return !entry.live && entry.revision === revision && entry.persistence === persistence && entry.cursor <= cursor
 }
@@ -479,8 +478,8 @@ function foldOf(
   if (!live && revision === undefined) return fold
   cache.set(sessionId, {
     live,
-    ...(revision !== undefined ? { revision } : {}),
-    ...(persistence === undefined ? {} : { persistence }),
+    ...revision !== undefined ? { revision } : {},
+    ...persistence === undefined ? {} : { persistence },
     cursor,
     count: events.length,
     inheritedEventCount,
@@ -506,7 +505,7 @@ function batchOf(body: unknown): FleetBatchRequest | null {
   }
   if (ids.length === 0) return null
   const rootId = typeof batch.rootId === 'string' && batch.rootId !== '' ? batch.rootId : undefined
-  return { ids, mode: batch.mode === 'history' ? 'history' : 'preview', ...(rootId === undefined ? {} : { rootId }) }
+  return { ids, mode: batch.mode === 'history' ? 'history' : 'preview', ...rootId === undefined ? {} : { rootId } }
 }
 
 interface CountBucket {
@@ -526,7 +525,7 @@ function bucketOf(counts: Map<string, CountBucket>, rootId: string, rootCreatedA
       return existing
     }
   }
-  const bucket: CountBucket = { ...(rootCreatedAt === undefined ? {} : { rootCreatedAt }), children: new Map() }
+  const bucket: CountBucket = { ...rootCreatedAt === undefined ? {} : { rootCreatedAt }, children: new Map() }
   counts.set(rootId, bucket)
   while (counts.size > COUNTS_ROOTS_MAX) counts.delete(counts.keys().next().value as string)
   return bucket
@@ -569,7 +568,7 @@ export function watchFleetChannel(
     deps: ['connection'],
     path: FLEET_ROUTE,
     label: 'dsh-context: fleet route',
-    handler: (c) => {
+    handler: c => {
       const persistence = serviceIdentityOf(c.get('sessionPersistence'))
       const sessions = c.get('sessions') as { get(id: string): unknown } | undefined
       const liveCreatedAtOf = (rootId: string): number | undefined => {
@@ -600,7 +599,7 @@ export function watchFleetChannel(
             recordCount(bucket, sessionId, countsOf(detail, Date.now()))
             const summary: FleetSummary = {
               rootId: sessionId,
-              ...(rootCreatedAt === undefined ? {} : { rootCreatedAt }),
+              ...rootCreatedAt === undefined ? {} : { rootCreatedAt },
               detail,
               members,
               familySize: members.length + 1,
@@ -615,9 +614,8 @@ export function watchFleetChannel(
       }
       const serveBatch = async (request: FleetBatchRequest): Promise<Response> => {
         const observe = observeOf(ctx)
-        if (observe === undefined) {
+        if (observe === undefined)
           return reply({ ok: true, value: { rows: {}, missing: request.ids, total: request.ids.length } })
-        }
         const rows: Record<string, FleetDetail> = {}
         const missing: string[] = []
         const admitted = await coldReads.admit(async () => {
@@ -678,9 +676,8 @@ export function watchFleetChannel(
         }
         const sessionId = record?.sessionId
         const mode = detailModeOf(body)
-        if (typeof sessionId !== 'string' || sessionId === '') {
+        if (typeof sessionId !== 'string' || sessionId === '')
           return failure('dsh-context/bad-request', 'missing sessionId')
-        }
         try {
           if (record?.summary === true) return await serveSummary(sessionId)
           const observe = observeOf(ctx)

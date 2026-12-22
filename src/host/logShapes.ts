@@ -6,7 +6,7 @@ export function isTokenChunk(chunk: unknown): boolean {
     case 'reasoning-delta':
       return typeof c.text === 'string' && c.text !== ''
     case 'tool-call-delta':
-      return (typeof c.argumentsDelta === 'string' && c.argumentsDelta !== '') || c.name !== undefined
+      return typeof c.argumentsDelta === 'string' && c.argumentsDelta !== '' || c.name !== undefined
     default:
       return false
   }
@@ -78,9 +78,8 @@ export function streamTimingOf(stream: unknown, endTime: number): StreamTiming {
         close(time as number)
         kind = decodeKindOfBlock(chunk.blockType)
         since = time as number
-      } else if (firstToken === undefined && isTokenChunk(chunk)) {
+      } else if (firstToken === undefined && isTokenChunk(chunk))
         firstToken = time as number
-      }
       if (!markersReadable && firstToken !== undefined) break
       continue
     }

@@ -87,9 +87,8 @@ function partsOf(body: unknown, caps: FactWindow): FactPartRequest | null {
   const requested = data.parts
   if (!Array.isArray(requested)) return { sessionId, parts: FACT_PARTS, window }
   const parts = new Set<string>()
-  for (const entry of requested) {
+  for (const entry of requested)
     if (typeof entry === 'string' && FACT_PARTS.has(entry)) parts.add(entry)
-  }
   return { sessionId, parts: parts.size > 0 ? parts : FACT_PARTS, window }
 }
 
@@ -102,16 +101,15 @@ function pickedValuesOf(block: unknown): Record<string, unknown> | undefined {
   const values = asRecord(asRecord(block)?.values)
   if (values === null) return undefined
   const picked: Record<string, unknown> = {}
-  for (const key of KERNEL_KEYS) {
+  for (const key of KERNEL_KEYS)
     if (values[key] !== undefined) picked[key] = values[key]
-  }
   return Object.keys(picked).length > 0 ? picked : undefined
 }
 
 function kernelOf(block: unknown): KernelFacts {
   const asOfSeq = asOfSeqOf(block)
   const values = pickedValuesOf(block)
-  return { ...(asOfSeq === undefined ? {} : { asOfSeq }), ...(values === undefined ? {} : { values }) }
+  return { ...asOfSeq === undefined ? {} : { asOfSeq }, ...values === undefined ? {} : { values } }
 }
 
 function kernelOfLive(projections: StateProjectionsFace | undefined, session: unknown): KernelFacts {
@@ -157,10 +155,10 @@ function briefNodeFactsOf(node: SurfaceNode): BriefNodeFacts {
   return {
     seq: node.seq,
     cat: node.cat,
-    ...(tag === undefined || tag === '' ? {} : { tag }),
-    ...(text === undefined ? {} : { text }),
-    ...(node.form === undefined ? {} : { form: node.form }),
-    ...(node.err === true ? { err: true } : {}),
+    ...tag === undefined || tag === '' ? {} : { tag },
+    ...text === undefined ? {} : { text },
+    ...node.form === undefined ? {} : { form: node.form },
+    ...node.err === true ? { err: true } : {},
   }
 }
 
@@ -186,10 +184,10 @@ function briefPartOf(state: TimelineState, tail: number): BriefRowFacts[] {
     const turnStart = turnStartOf(state.requests, idx)
     rows.push({
       seq: state.requests[idx].seq,
-      ...(brief.opener === undefined || !turnStart ? {} : { opener: briefNodeFactsOf(brief.opener) }),
+      ...brief.opener === undefined || !turnStart ? {} : { opener: briefNodeFactsOf(brief.opener) },
       inputs: brief.inputs.slice(0, 3).map(briefNodeFactsOf),
-      ...(brief.inputs.length > 3 ? { hiddenInputs: brief.inputs.length - 3 } : {}),
-      ...(brief.response === undefined ? {} : { response: briefNodeFactsOf(brief.response) }),
+      ...brief.inputs.length > 3 ? { hiddenInputs: brief.inputs.length - 3 } : {},
+      ...brief.response === undefined ? {} : { response: briefNodeFactsOf(brief.response) },
     })
   }
   return rows
@@ -204,15 +202,15 @@ function detailPartsOf(state: TimelineState, parts: ReadonlySet<string>, window:
     const fileOpsFloor = windowFloorOf(state.fileOps, window.filesTail, state.fileOpsFloor)
     out.files = {
       fileOps: tailOf(state.fileOps, window.filesTail).map(op => ({ ...op })),
-      ...(fileOpsFloor === undefined ? {} : { fileOpsFloor }),
+      ...fileOpsFloor === undefined ? {} : { fileOpsFloor },
     }
   }
   if (parts.has('commands')) {
     const commandsFloor = windowFloorOf(state.commands, window.commandsTail, state.commandsFloor)
     out.commands = {
       commands: tailOf(state.commands, window.commandsTail).map(serveCommand),
-      ...(commandsFloor === undefined ? {} : { commandsFloor }),
-      ...(state.commandStats === undefined ? {} : { commandStats: { ...state.commandStats } }),
+      ...commandsFloor === undefined ? {} : { commandsFloor },
+      ...state.commandStats === undefined ? {} : { commandStats: { ...state.commandStats } },
     }
   }
   if (parts.has('spans')) out.spans = tailOf(state.spans, window.spansTail).map(span => ({ ...span }))
@@ -246,20 +244,20 @@ function valueOf(
     if (parts.has('brief')) missing.push('brief')
   }
   const partsValue: Record<string, unknown> = {
-    ...(parts.has('head') ? { head: withCost(cost, buildTimelineHead(state)) } : {}),
-    ...(seriesRequested ? { series: requestRowsOf(aligned ?? state, window.requestsTail) } : {}),
-    ...(parts.has('recent') ? { recent: recentPartOf(recentAligned ?? state, window.requestsTail) } : {}),
-    ...(parts.has('brief') && recentAligned !== null ? { brief: briefPartOf(recentAligned, window.requestsTail) } : {}),
-    ...(parts.has('stats') && kernel.values !== undefined ? { stats: kernel.values } : {}),
-    ...(parts.has('systemArchive') ? { systemArchive: (state.systemArchive ?? []).map(node => ({ ...node })) } : {}),
-    ...(aligned === null ? {} : detailPartsOf(aligned, parts, window, archiveTail)),
+    ...parts.has('head') ? { head: withCost(cost, buildTimelineHead(state)) } : {},
+    ...seriesRequested ? { series: requestRowsOf(aligned ?? state, window.requestsTail) } : {},
+    ...parts.has('recent') ? { recent: recentPartOf(recentAligned ?? state, window.requestsTail) } : {},
+    ...parts.has('brief') && recentAligned !== null ? { brief: briefPartOf(recentAligned, window.requestsTail) } : {},
+    ...parts.has('stats') && kernel.values !== undefined ? { stats: kernel.values } : {},
+    ...parts.has('systemArchive') ? { systemArchive: (state.systemArchive ?? []).map(node => ({ ...node })) } : {},
+    ...aligned === null ? {} : detailPartsOf(aligned, parts, window, archiveTail),
   }
   return {
     rev,
     live,
-    ...(kernel.asOfSeq === undefined ? {} : { asOfSeq: kernel.asOfSeq }),
+    ...kernel.asOfSeq === undefined ? {} : { asOfSeq: kernel.asOfSeq },
     parts: partsValue,
-    ...(missing.length > 0 ? { missing } : {}),
+    ...missing.length > 0 ? { missing } : {},
   }
 }
 
@@ -281,7 +279,7 @@ export function watchFactsChannel(ctx: Context, bounds: FoldBounds, deps: FactsC
     deps: ['connection'],
     path: FACTS_ROUTE,
     label: 'dsh-context: facts route',
-    handler: (c) => {
+    handler: c => {
       const gates = deps.gates
 
       const stateOfLive = (session: unknown): unknown => {

@@ -51,8 +51,8 @@ function coldCtx(spec: ColdObserveSpec = {}): {
   let calls = 0
   let disposed = false
   const observation = observationOf((spec.events ?? EVENTS) as never[], {
-    ...(spec.revision === undefined ? {} : { revision: spec.revision }),
-    ...(spec.header === undefined ? {} : { header: spec.header }),
+    ...spec.revision === undefined ? {} : { revision: spec.revision },
+    ...spec.header === undefined ? {} : { header: spec.header },
   })
   ;(observation as { [Symbol.dispose]?: () => void })[Symbol.dispose] = () => { disposed = true }
   const fake = fakeCtx({
@@ -65,7 +65,7 @@ function coldCtx(spec: ColdObserveSpec = {}): {
       },
     },
     sessionPersistence: { id: 'persistence' },
-    ...(spec.cache === undefined ? {} : { sessionProjectionCache: spec.cache }),
+    ...spec.cache === undefined ? {} : { sessionProjectionCache: spec.cache },
   }, spec.persistenceWrapper === true ? { serviceGetters: { sessionPersistence: () => ({ identity: 'persistence-1' }) } } : {})
   return { fake, calls: () => calls, disposed: () => disposed }
 }
@@ -107,10 +107,10 @@ describe('request validation', () => {
 })
 
 function liveFake(state: unknown = stateOf(), snapshot?: unknown, deps: Record<string, unknown> = {}, bounds = BOUNDS): FakeCtx {
-  const projections = { stateOf: () => state, ...(snapshot === undefined ? {} : { snapshot }) }
+  const projections = { stateOf: () => state, ...snapshot === undefined ? {} : { snapshot } }
   const fake = fakeCtx({
     connection: connectionOf(),
-    sessions: { get: (id: string) => (id === 's1' ? { id: 's1' } : undefined) },
+    sessions: { get: (id: string) => id === 's1' ? { id: 's1' } : undefined },
     sessionProjections: projections,
   })
   watchFactsChannel(fake.ctx, bounds, { gates: gatesWith(state), ...deps })
@@ -612,7 +612,7 @@ describe('detail parts and windows', () => {
     assert.deepEqual(parts.commands.commands.map(rec => rec.seq), [2, 3])
     assert.equal(parts.commands.commandsFloor, 1)
     const huge = (await call(fake.captured, { sessionId: 's1', parts: ['commands'], window: { commandsTail: 9_999 } })).value as Record<string, unknown>
-    assert.equal(((huge.parts as { commands: { commands: unknown[] } }).commands.commands.length), 2, 'a requested tail clamps to the configured bound')
+    assert.equal((huge.parts as { commands: { commands: unknown[] } }).commands.commands.length, 2, 'a requested tail clamps to the configured bound')
   })
 
   test('clamps and defaults the requested window', async () => {
@@ -694,9 +694,8 @@ describe('cold sessions', () => {
   test('evicts the oldest cached states once the bound is exceeded', async () => {
     const { fake, calls } = coldCtx({ revision: 'r0' })
     watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5; i++)
       assert.equal((await call(fake.captured, { sessionId: `s${i}` })).value !== null, true)
-    }
     assert.equal(calls(), 5)
   })
 
@@ -736,7 +735,7 @@ describe('cold sessions', () => {
       { cachedSnapshot: () => ({ values: { other: 'value' } }) },
       { cachedSnapshot: () => ({ asOfSeq: Number.NaN, values: { sessionStats: { turns: 0 } } }) },
     ]) {
-      const { fake } = coldCtx({ revision: 'r1', header: { id: 's2' }, ...(cache === undefined ? {} : { cache }) })
+      const { fake } = coldCtx({ revision: 'r1', header: { id: 's2' }, ...cache === undefined ? {} : { cache } })
       watchFactsChannel(fake.ctx, BOUNDS, { coldReads: OPEN_GATE })
       const body = (await call(fake.captured, { sessionId: 's2' })).value as Record<string, unknown>
       assert.equal(body !== null, true)
@@ -827,9 +826,8 @@ describe('createContextHeadersDefinition', () => {
     const def = createContextHeadersDefinition()
     const state = fold(def, [header(1, { tools: [] })])
     assert.equal(def.apply(state, foreign(2) as never), state)
-    for (const [seq, raw] of [[2, null], [3, undefined], [4, 42]] as const) {
+    for (const [seq, raw] of [[2, null], [3, undefined], [4, 42]] as const)
       assert.equal(def.apply(state, headerEvent(seq, raw) as never), state, `header ${String(raw)} is not an epoch`)
-    }
     assert.equal(def.apply(state, { type: 'request/header', seq: 5, time: 5000 } as never), state)
     assert.equal(def.apply(state, header(1, { tools: [] }) as never), state, 'duplicate epoch suppressed')
     assert.equal(state.headers.length, 1)

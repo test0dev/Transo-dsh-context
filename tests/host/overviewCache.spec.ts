@@ -99,9 +99,9 @@ function withMaterialization(session: HostSession): HostSession {
       facts: {
         id: session.id,
         createdAt: session.updatedAt,
-        ...(session.cwd === undefined ? {} : { cwd: session.cwd }),
-        ...(session.parentSession === undefined ? {} : { parentSession: session.parentSession }),
-        ...(session.origin === undefined ? {} : { origin: session.origin }),
+        ...session.cwd === undefined ? {} : { cwd: session.cwd },
+        ...session.parentSession === undefined ? {} : { parentSession: session.parentSession },
+        ...session.origin === undefined ? {} : { origin: session.origin },
       },
       signature: session.signature,
       values: {
@@ -109,14 +109,14 @@ function withMaterialization(session: HostSession): HostSession {
           ok: true,
           current,
           counts: { turns: timeline?.turns ?? 0, steps: timeline?.steps ?? 0, injects: 0, compactions: 0, prunes: 0 },
-          ...(timeline?.contextWindow === undefined ? {} : { contextWindow: timeline.contextWindow }),
-          ...(timeline?.maxOutputTokens === undefined ? {} : { maxOutputTokens: timeline.maxOutputTokens }),
-          ...(timeline?.model === undefined ? {} : { model: timeline.model }),
-          ...(timeline?.lastUser === undefined ? {} : { lastUser: timeline.lastUser }),
-          ...(timeline?.timing === undefined ? {} : { timing: timeline.timing }),
-          ...(timeline?.generatedReasoning === undefined ? {} : { generatedReasoning: timeline.generatedReasoning }),
-          ...(timeline?.generatedAnswerTokens === undefined ? {} : { generatedAnswerTokens: timeline.generatedAnswerTokens }),
-          ...(timeline?.generatedCallTokens === undefined ? {} : { generatedCallTokens: timeline.generatedCallTokens }),
+          ...timeline?.contextWindow === undefined ? {} : { contextWindow: timeline.contextWindow },
+          ...timeline?.maxOutputTokens === undefined ? {} : { maxOutputTokens: timeline.maxOutputTokens },
+          ...timeline?.model === undefined ? {} : { model: timeline.model },
+          ...timeline?.lastUser === undefined ? {} : { lastUser: timeline.lastUser },
+          ...timeline?.timing === undefined ? {} : { timing: timeline.timing },
+          ...timeline?.generatedReasoning === undefined ? {} : { generatedReasoning: timeline.generatedReasoning },
+          ...timeline?.generatedAnswerTokens === undefined ? {} : { generatedAnswerTokens: timeline.generatedAnswerTokens },
+          ...timeline?.generatedCallTokens === undefined ? {} : { generatedCallTokens: timeline.generatedCallTokens },
         },
         contextActivity: session.activity ?? { days: {} },
         title: session.title,
@@ -220,9 +220,8 @@ function storeSessions(fs: FakeFs, root: string, records: { session: HostSession
     rows.push(canonicalOf(record.session, record.identity, record.versions))
     shards.set(shard, rows)
   }
-  for (const [shard, sessions] of shards) {
+  for (const [shard, sessions] of shards)
     storeRaw(fs, join(root, `shard-${String(shard).padStart(2, '0')}.json`), sessions)
-  }
 }
 
 function savedRecord(id: string, identity: DurableIdentity | null = identityOf(`/logs/${id}`, 1, 1)): CachedSession {
@@ -574,8 +573,8 @@ describe('overviewCache', () => {
     const writeFile = Reflect.get(fs, 'writeFile')
     let release!: () => void
     let entered!: () => void
-    const waiting = new Promise<void>((resolve) => { entered = resolve })
-    const gate = new Promise<void>((resolve) => { release = resolve })
+    const waiting = new Promise<void>(resolve => { entered = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
     let first = true
     fs.writeFile = async (path, data) => {
       if (first) {

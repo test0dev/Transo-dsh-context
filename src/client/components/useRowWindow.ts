@@ -170,19 +170,18 @@ export function useSurfaceWindow(
 
   const offsets = useMemo(() => {
     const out = new Float64Array(keys.length + 1)
-    for (let index = 0; index < keys.length; index++) {
+    for (let index = 0; index < keys.length; index++)
       out[index + 1] = out[index] + heightOf(heights.current, estimateSize, keys[index], index)
-    }
     return out
   }, [estimateSize, keys, version])
 
-  const readScroll = useCallback((el: HTMLElement): number => (
+  const readScroll = useCallback((el: HTMLElement): number =>
     axis === 'row' ? el.scrollTop : el.scrollLeft
-  ), [axis])
+  , [axis])
 
-  const readViewport = useCallback((el: HTMLElement): number => (
+  const readViewport = useCallback((el: HTMLElement): number =>
     axis === 'row' ? el.clientHeight : el.clientWidth
-  ), [axis])
+  , [axis])
 
   const writeScroll = useCallback((el: HTMLElement, value: number): void => {
     if (axis === 'row') el.scrollTop = value
@@ -217,9 +216,8 @@ export function useSurfaceWindow(
     const leading = measureLeading(el)
     const totalContent = leading + offsets[count]
     const previous = last.current
-    if (!force && previous !== null && Math.abs(scrollTop - previous.scrollTop) < hysteresis && viewport === previous.viewport) {
+    if (!force && previous !== null && Math.abs(scrollTop - previous.scrollTop) < hysteresis && viewport === previous.viewport)
       return
-    }
     if (previous?.keys === keys && previous.leadingEl === leadingEl) {
       const anchorIndex = anchorKey !== null && indexOf.has(anchorKey)
         ? indexOf.get(anchorKey) as number
@@ -234,9 +232,9 @@ export function useSurfaceWindow(
       }
     }
     if (!inited.current) {
-      if (initial === 'start') {
+      if (initial === 'start')
         inited.current = true
-      } else if (viewport > 0) {
+      else if (viewport > 0) {
         const maxTop = Math.max(0, totalContent - viewport)
         scrollTop = maxTop
         writeScroll(el, maxTop)
@@ -251,7 +249,7 @@ export function useSurfaceWindow(
     let low = 0
     let high = count - 1
     while (low <= high) {
-      const mid = (low + high) >> 1
+      const mid = low + high >> 1
       if (offsets[mid + 1] <= top) { from = mid + 1; low = mid + 1 } else high = mid - 1
     }
     from = clampIndex(from, count)
@@ -259,7 +257,7 @@ export function useSurfaceWindow(
     low = from
     high = count - 1
     while (low <= high) {
-      const mid = (low + high) >> 1
+      const mid = low + high >> 1
       if (offsets[mid] <= bottom) { to = mid; low = mid + 1 } else high = mid - 1
     }
     to = clampIndex(Math.max(from, to), count)
@@ -297,7 +295,7 @@ export function useSurfaceWindow(
     const onFocusIn = (event: FocusEvent): void => {
       const key = watchedKeyOf(watched.current, event.target)
       if (key === null) return
-      setActiveKeyState(current => (current === key ? current : key))
+      setActiveKeyState(current => current === key ? current : key)
     }
     el.addEventListener('scroll', schedule, { passive: true })
     el.addEventListener('focusin', onFocusIn)
@@ -319,7 +317,7 @@ export function useSurfaceWindow(
     if (rowObserver.current !== null) return rowObserver.current
     /* v8 ignore next 1 */
     if (typeof ResizeObserver !== 'function') return null
-    rowObserver.current = new ResizeObserver((entries) => {
+    rowObserver.current = new ResizeObserver(entries => {
       let changed = false
       for (const entry of entries) {
         const key = watched.current.get(entry.target)
@@ -393,13 +391,12 @@ export function useSurfaceWindow(
     const current = readScroll(el)
     const total = leading + offsets[count]
     let next = current
-    if (align === 'start') {
+    if (align === 'start')
       next = top
-    } else if (align === 'center') {
+    else if (align === 'center')
       next = top + size / 2 - viewport / 2
-    } else if (viewport > 0 && (top < current || top + size > current + viewport)) {
+    else if (viewport > 0 && (top < current || top + size > current + viewport))
       next = top + size > current + viewport ? top + size - viewport : top
-    }
     const maxTop = Math.max(0, total - viewport)
     next = next < 0 ? 0 : next > maxTop ? maxTop : next
     if (next !== current) writeScroll(el, next)
@@ -440,7 +437,7 @@ export function useSurfaceWindow(
     if (handledFocusKey.current === focusKey) return
     handledFocusKey.current = focusKey
     const index = indexOf.get(focusKey)
-    setActiveKeyState(current => (current === focusKey ? current : focusKey))
+    setActiveKeyState(current => current === focusKey ? current : focusKey)
     if (index !== undefined) {
       scrollToIndex(index, scrollAlign)
       scheduleFocus(focusKey)
@@ -455,7 +452,7 @@ export function useSurfaceWindow(
   }, [indexOf, scrollAlign, scrollToIndex])
 
   const setActiveKey = useCallback((key: string | null): void => {
-    setActiveKeyState(current => (current === key ? current : key))
+    setActiveKeyState(current => current === key ? current : key)
   }, [])
 
   const onKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>): void => {
@@ -480,7 +477,7 @@ export function useSurfaceWindow(
     event.preventDefault()
     const nextIndex = clampIndex(next, count)
     const nextKey = getKey(nextIndex)
-    setActiveKeyState(cur => (cur === nextKey ? cur : nextKey))
+    setActiveKeyState(cur => cur === nextKey ? cur : nextKey)
     scrollToIndex(nextIndex, 'nearest')
     scheduleFocus(nextKey)
   }, [count, enabled, getKey, indexOf, offsets, overscan, range, readViewport, ref, scheduleFocus, scrollToIndex])
@@ -531,7 +528,7 @@ export function useRowWindow(
   overscan: number = ROW_WINDOW_OVERSCAN,
 ): RowRange {
   const getKey = useCallback((index: number): string => String(index), [])
-  const estimateSize = useCallback((): number => (rowHeight > 0 ? rowHeight : 1), [rowHeight])
+  const estimateSize = useCallback((): number => rowHeight > 0 ? rowHeight : 1, [rowHeight])
   const scope = useSurfaceWindow(ref, {
     axis: 'row',
     count,
@@ -554,7 +551,7 @@ export function useColumnWindow(
   overscan: number = ROW_WINDOW_OVERSCAN,
 ): RowRange {
   const getKey = useCallback((index: number): string => String(index), [])
-  const estimateSize = useCallback((): number => (pitch > 0 ? pitch : 1), [pitch])
+  const estimateSize = useCallback((): number => pitch > 0 ? pitch : 1, [pitch])
   const scope = useSurfaceWindow(ref, {
     axis: 'column',
     count,

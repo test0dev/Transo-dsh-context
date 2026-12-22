@@ -19,7 +19,7 @@ function emptyDetail(rev: number): ContextTimelineDetail {
 }
 
 function factsResponse(rev: number, parts: Record<string, unknown>, missing?: string[]): unknown {
-  return { ok: true, value: { rev, live: true, parts, ...(missing === undefined ? {} : { missing }) } }
+  return { ok: true, value: { rev, live: true, parts, ...missing === undefined ? {} : { missing } } }
 }
 
 describe('factsOf decoding', () => {
@@ -183,7 +183,7 @@ describe('factsOf decoding', () => {
 describe('DetailStore over the facts protocol', () => {
   test('the core read lands the head and series; collections wait for an explicit part request', async () => {
     const parts: FactPart[] = []
-    const store = storeOf(async () => core(4), async (part) => {
+    const store = storeOf(async () => core(4), async part => {
       parts.push(part)
       if (part === 'files') return { rev: 4, parts: { files: { fileOps: [] } } }
       if (part === 'spans') return { rev: 4, parts: { spans: [] } }
@@ -245,11 +245,10 @@ describe('DetailStore over the facts protocol', () => {
 
   test('ensurePart fetches once per revision and merges collections', async () => {
     const calls: FactPart[] = []
-    const store = storeOf(async () => core(2), async (part) => {
+    const store = storeOf(async () => core(2), async part => {
       calls.push(part)
-      if (part === 'nodes') {
+      if (part === 'nodes')
         return { rev: 2, parts: { nodes: { nodes: [{ seq: 2, cat: 'user', tokens: 1 }], archive: [], droppedNodes: 0 } } }
-      }
       if (part === 'requests') return { rev: 2, parts: { requests: [{ seq: 2, time: T0, system: 1, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, total: 1 }] } }
       return { rev: 2, parts: {} }
     })
@@ -282,7 +281,7 @@ describe('DetailStore over the facts protocol', () => {
   test('marks a missing part unavailable until the next core revision', async () => {
     let rev = 1
     const partCalls: string[] = []
-    const store = storeOf(async () => core(rev), async (part) => {
+    const store = storeOf(async () => core(rev), async part => {
       partCalls.push(part)
       return { rev, parts: {}, missing: part === 'commands' ? ['commands'] : undefined }
     })
@@ -327,11 +326,10 @@ describe('DetailStore over the facts protocol', () => {
 
   test('merges every collection part with its floor watermarks', async () => {
     let filesFloor: number | undefined = 2
-    const store = storeOf(async () => ({ rev: 1, live: true, parts: { head: head(1) as never } }), async (part) => {
+    const store = storeOf(async () => ({ rev: 1, live: true, parts: { head: head(1) as never } }), async part => {
       if (part === 'events') return { rev: 1, parts: { events: [{ seq: 1, time: T0, kind: 'inject', form: 'context' }] } }
-      if (part === 'files') {
-        return { rev: 1, parts: { files: { fileOps: [], ...(filesFloor === undefined ? {} : { fileOpsFloor: filesFloor }) } } }
-      }
+      if (part === 'files')
+        return { rev: 1, parts: { files: { fileOps: [], ...filesFloor === undefined ? {} : { fileOpsFloor: filesFloor } } } }
       if (part === 'commands') return { rev: 1, parts: { commands: { commands: [], commandsFloor: 3, commandStats: { runs: 2, failed: 0, ms: 1, bg: 0 } } } }
       if (part === 'spans') return { rev: 1, parts: { spans: [{ kind: 'text', start: 1, end: 2 }] } }
       return {
@@ -532,7 +530,7 @@ describe('DetailStore over the facts protocol', () => {
     const calls: FactPart[] = []
     const slim = { seq: 1, time: 1, total: 5, turn: 1, step: 0 }
     const full = { ...slim, system: 1, tools: 2, user: 1, inject: 0, assistant: 1, tool: 0 }
-    const store = storeOf(async () => ({ rev: 1, live: true, parts: { head: head(1) as never, series: [slim as never] } }), async (part) => {
+    const store = storeOf(async () => ({ rev: 1, live: true, parts: { head: head(1) as never, series: [slim as never] } }), async part => {
       calls.push(part)
       if (part === 'requests') return { rev: 1, parts: { requests: [full as never] } }
       return { rev: 1, parts: {} }
@@ -737,9 +735,8 @@ describe('makeFactsFetchers over HTTP', () => {
       const url = String(input)
       const body = JSON.parse(init?.body ?? '{}') as Record<string, unknown>
       requests.push({ url, body })
-      if (body.parts !== undefined && Array.isArray(body.parts) && (body.parts as string[]).includes('head')) {
+      if (body.parts !== undefined && Array.isArray(body.parts) && (body.parts as string[]).includes('head'))
         return { ok: true, status: 200, json: async () => factsResponse(5, { head: head(5), series: series(5) }) }
-      }
       if (body.part !== undefined) {
         return {
           ok: true,
@@ -748,7 +745,7 @@ describe('makeFactsFetchers over HTTP', () => {
             ok: true,
             value: {
               rev: 5, live: true, part: body.part, rows: [], first: 0, last: -1, total: 0, atStart: true, atEnd: true,
-              ...(body.beforeSeq === undefined ? {} : { beforeSeq: body.beforeSeq }),
+              ...body.beforeSeq === undefined ? {} : { beforeSeq: body.beforeSeq },
             },
           }),
         }

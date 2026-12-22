@@ -23,13 +23,13 @@ export function commandArgsRecordOf(value: unknown): Record<string, unknown> | n
   return asPlainObject(value)
 }
 
-export function commandArgsOf(tool: string, raw: unknown, maxChars: number): (CommandArgs & { truncated?: true }) | null {
+export function commandArgsOf(tool: string, raw: unknown, maxChars: number): CommandArgs & { truncated?: true } | null {
   const args = commandArgsRecordOf(raw)
   const cmd = tool === 'run_code' ? stringOf(args?.code) : stringOf(args?.command)
   if (cmd === undefined) return null
   const out: CommandArgs & { truncated?: true } = {
     cmd: cmd.length > maxChars ? cmd.slice(0, maxChars) : cmd,
-    ...(cmd.length > maxChars ? { truncated: true as const } : {}),
+    ...cmd.length > maxChars ? { truncated: true as const } : {},
   }
   const description = stringOf(args?.description)
   if (description !== undefined) out.description = description
@@ -212,14 +212,14 @@ function readAssignment(text: string): { name: string; value: string | null; end
     }
     i = j < text.length ? j + 1 : text.length
     value = first === "'" || !/[$`]/.test(raw) ? raw : null
-  } else if (text.startsWith('$(', i)) {
+  } else if (text.startsWith('$(', i))
     i = scanParens(text, i + 1)
-  } else if (first === '`') {
+  else if (first === '`') {
     const end = text.indexOf('`', i + 1)
     i = end === -1 ? text.length : end + 1
-  } else if (first === '(') {
+  } else if (first === '(')
     i = scanParens(text, i)
-  } else {
+  else {
     const start = i
     while (i < text.length && !/[\s;&|]/.test(text[i])) i++
     const raw = text.slice(start, i)
@@ -442,9 +442,8 @@ function readPwshAssignment(text: string): { name: string; value: string | null;
       end = skipPwshStatement(text, end)
       value = null
     }
-  } else {
+  } else
     end = skipPwshStatement(text, i)
-  }
   return { name: head[1], value: compound ? null : value, end }
 }
 
@@ -539,7 +538,7 @@ function commandSegments(cmd: string, dialect: CommandDialect): CommandSegment[]
       while (j < cmd.length) {
         const current = cmd[j]
         if (quote === '"' && j + 1 < cmd.length
-          && ((dialect === 'bash' && current === '\\' && /[\\$`"\n]/.test(cmd[j + 1])) || (dialect === 'pwsh' && current === '`'))) {
+          && (dialect === 'bash' && current === '\\' && /[\\$`"\n]/.test(cmd[j + 1]) || dialect === 'pwsh' && current === '`')) {
           j += 2
           continue
         }
@@ -717,7 +716,7 @@ export function headProgramOf(cmd: string, dialect: CommandDialect = 'bash'): st
 export function programOfCommand(tool: CommandTool, cmd: string): string {
   if (tool === 'run_code') return 'run_code'
   const head = headProgramOf(cmd, tool)
-  return head === '' ? (tool === 'pwsh' ? 'pwsh' : 'shell') : head
+  return head === '' ? tool === 'pwsh' ? 'pwsh' : 'shell' : head
 }
 
 const PROGRAM_SCAN_CHARS = 4096

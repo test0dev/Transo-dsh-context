@@ -230,14 +230,14 @@ describe('monthGridOf', () => {
     assert.deepEqual(grid[0].slice(0, 3), [null, null, '2026-09-01'])
     assert.equal(grid[0][6], '2026-09-05')
     const last = grid[grid.length - 1]
-    assert.deepEqual(last.filter((k) => k !== null), ['2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30'], 'the open week is padded, never half-filled')
-    const days = grid.flat().filter((k) => k !== null)
+    assert.deepEqual(last.filter(k => k !== null), ['2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30'], 'the open week is padded, never half-filled')
+    const days = grid.flat().filter(k => k !== null)
     assert.equal(days.length, 30)
-    assert.equal(days.every((k) => k.startsWith('2026-09')), true)
+    assert.equal(days.every(k => k.startsWith('2026-09')), true)
     const nov = monthGridOf('2026-11')
     assert.ok(nov !== null)
     assert.equal(nov[0][0], '2026-11-01')
-    assert.equal(nov[0].filter((k) => k !== null).length, 7)
+    assert.equal(nov[0].filter(k => k !== null).length, 7)
   })
 
   test('malformed months and a month that leaves the key range yield null', () => {
@@ -322,7 +322,7 @@ describe('estimateSystemContent', () => {
   })
 
   test('trims each text block and prices an all-blank prompt as zero', () => {
-    assert.equal(estimateSystemContent([{ type: 'text', text: '  alpha  ' }, { type: 'text', text: '\nbeta\n' }]), Math.ceil(('alpha\n\nbeta').length / 4) + 4)
+    assert.equal(estimateSystemContent([{ type: 'text', text: '  alpha  ' }, { type: 'text', text: '\nbeta\n' }]), Math.ceil('alpha\n\nbeta'.length / 4) + 4)
     assert.equal(estimateSystemContent([{ type: 'text', text: '   ' }, { type: 'text', text: '\n' }]), 0)
   })
 
@@ -382,9 +382,8 @@ describe('estimateImageTokens', () => {
       [300, 50, 200],
       [8192, 100, 593],
       [16, 8192, 590],
-    ] as const) {
+    ] as const)
       assert.equal(estimateImageTokens(width, height), expected, `${width}x${height}`)
-    }
   })
 
   test('caps every image at 1024 tokens', () => {
@@ -452,7 +451,7 @@ describe('recom payload', () => {
     const source = await readFile(new URL('../../data/recoms.json', import.meta.url), 'utf8')
     const payload = JSON.parse(source) as { id: string }[]
     const rows = recomsOfPayload(payload)
-    assert.deepEqual(rows.map((row) => row.id), payload.map((item) => item.id))
+    assert.deepEqual(rows.map(row => row.id), payload.map(item => item.id))
   })
 
   test('relative icons resolve against the repository root and absolute links keep their form', () => {
@@ -500,9 +499,8 @@ describe('parseVersion', () => {
   })
 
   test('rejects non-semver strings', () => {
-    for (const bad of ['', 'abc', '1.2', '1.2.3.4', '1.2.3-nightly', '1.2.3-rc.x', '0.0.0-dev', 'v1.2.3.4-something']) {
+    for (const bad of ['', 'abc', '1.2', '1.2.3.4', '1.2.3-nightly', '1.2.3-rc.x', '0.0.0-dev', 'v1.2.3.4-something'])
       assert.equal(parseVersion(bad), null, bad)
-    }
   })
 })
 

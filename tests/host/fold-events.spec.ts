@@ -377,9 +377,8 @@ describe('session/end-seed', () => {
     const { def, state } = driveTimeline(inherited)
     const before = state.cost
     assert.ok(before !== undefined)
-    for (const data of [undefined, null, {}, { inherited: 'yes' }, { inherited: 1 }, { inherited: null }]) {
+    for (const data of [undefined, null, {}, { inherited: 'yes' }, { inherited: 1 }, { inherited: null }])
       assert.equal(def.apply(state, endSeed(3, data)), state, `data ${JSON.stringify(data)} must not reset`)
-    }
     assert.equal(state.cost, before)
   })
 })
@@ -858,7 +857,7 @@ describe('developer/message', () => {
     for (const data of [undefined, {}, { message: null }, { message: { content: 'invalid' } }]) {
       const def = timelineDef()
       const initial = def.init()
-      const event: TimelineEvent = { type: 'developer/message', seq: 1, time: at(), ...(data === undefined ? {} : { data }) }
+      const event: TimelineEvent = { type: 'developer/message', seq: 1, time: at(), ...data === undefined ? {} : { data } }
       assert.equal(def.apply(initial, event), initial, JSON.stringify(data))
       def.stateSchema.parse(initial)
     }

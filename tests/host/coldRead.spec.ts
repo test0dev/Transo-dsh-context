@@ -15,7 +15,7 @@ const HIGH: HeapReading = { used: 800, limit: 1000 }
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((r) => { resolve = r })
+  const promise = new Promise<T>(r => { resolve = r })
   return { promise, resolve }
 }
 
@@ -25,7 +25,7 @@ describe('makeColdReadGate', () => {
     const order: string[] = []
     let active = 0
     let maxActive = 0
-    const task = (name: string, gate2?: Promise<string>): (() => Promise<string>) => async () => {
+    const task = (name: string, gate2?: Promise<string>): () => Promise<string> => async () => {
       active++
       maxActive = Math.max(maxActive, active)
       order.push(`${name}:start`)

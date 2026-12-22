@@ -30,11 +30,11 @@ class TestSlots implements SlotsService {
     return this.of(name).map(e => ({
       component: e.component,
       options: {
-        ...(e.registration.key !== undefined ? { key: e.registration.key } : {}),
-        ...(e.registration.id !== undefined ? { id: e.registration.id } : {}),
-        ...(e.registration.order !== undefined ? { order: e.registration.order } : {}),
+        ...e.registration.key !== undefined ? { key: e.registration.key } : {},
+        ...e.registration.id !== undefined ? { id: e.registration.id } : {},
+        ...e.registration.order !== undefined ? { order: e.registration.order } : {},
       },
-      ...(e.registration.locale !== undefined ? { locale: e.registration.locale } : {}),
+      ...e.registration.locale !== undefined ? { locale: e.registration.locale } : {},
     }))
   }
 
@@ -87,9 +87,8 @@ export class TestClientCtx {
 
   setService(name: string, service: unknown): void {
     this.services.set(name, service)
-    if (!(name in this)) {
+    if (!(name in this))
       Object.defineProperty(this, name, { get: () => this.services.get(name), configurable: true })
-    }
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const p = this.pending[i]
       if (p.deps.every(d => this.services.has(d))) {
@@ -114,9 +113,8 @@ export class TestClientCtx {
           this.pending.splice(i, 1)
           return
         }
-        if (ran && inner !== undefined && !retired) {
+        if (ran && inner !== undefined && !retired)
           inner()
-        }
       },
     }
     const wrapped = (ctx: TestClientCtx): void => {

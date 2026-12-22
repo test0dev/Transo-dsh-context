@@ -74,10 +74,10 @@ function makeSpies(): { spies: Spies; handlers: Pick<TimelineChartProps, 'onSele
   return {
     spies,
     handlers: {
-      onSelect: (s) => { spies.select.push(s) },
-      onHover: (s) => { spies.hover.push(s) },
-      onHoverTurn: (t) => { spies.hoverTurn.push(t) },
-      onPickTurn: (t) => { spies.pickTurn.push(t) },
+      onSelect: s => { spies.select.push(s) },
+      onHover: s => { spies.hover.push(s) },
+      onHoverTurn: t => { spies.hoverTurn.push(t) },
+      onPickTurn: t => { spies.pickTurn.push(t) },
       onFocusTurnHandled: () => { spies.focusHandled++ },
       onFocusSeqHandled: () => { spies.seqFocusHandled++ },
     },
@@ -109,7 +109,7 @@ function bars(container: HTMLElement): HTMLElement[] {
 
 function assertColor(actual: string, hex: string): void {
   const n = parseInt(hex.slice(1), 16)
-  const rgb = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+  const rgb = `rgb(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255})`
   assert.ok(actual === hex || actual === rgb, `expected ${actual} to be ${hex}`)
 }
 

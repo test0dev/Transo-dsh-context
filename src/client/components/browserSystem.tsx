@@ -185,9 +185,8 @@ function BlameLineText({ op, other, format, labels }: {
   const paired = other !== undefined && (op.type === 'del' && other.type === 'ins' || op.type === 'ins' && other.type === 'del')
   if (format === 'raw') return paired ? markedText(op.type === 'del' ? op.text : other.text, op.type === 'ins' ? op.text : other.text, op.type === 'del' ? 'old' : 'new') : op.text
   const counterpart = paired ? other.text : ''
-  if (!paired || LINE_LINK_PATTERN.test(op.text) || LINE_LINK_PATTERN.test(counterpart)) {
+  if (!paired || LINE_LINK_PATTERN.test(op.text) || LINE_LINK_PATTERN.test(counterpart))
     return <MarkdownText text={op.text} labels={labels} />
-  }
   const before = op.type === 'del' ? op.text : other.text
   const after = op.type === 'ins' ? op.text : other.text
   const side = op.type === 'del' ? 'old' : 'new'
@@ -459,9 +458,9 @@ function SystemDocument(props: {
     skip: SEARCH_SKIP,
     deps: [format, prompt, deltaPrompt, layout, delta],
     onFound: (count, capped) => {
-      setMatchCount(prev => (prev === count ? prev : count))
-      setMatchCapped(prev => (prev === capped ? prev : capped))
-      setActive((current) => {
+      setMatchCount(prev => prev === count ? prev : count)
+      setMatchCapped(prev => prev === capped ? prev : capped)
+      setActive(current => {
         const next = clampActive(current, count)
         return current === next ? current : next
       })
@@ -497,7 +496,7 @@ function SystemDocument(props: {
     ...visibleRemoved.flatMap(block => [block.notice ?? '', visibleTextOf(block, format)]),
   ].filter(text => text !== ''), [visibleNotices, visibleBlocks, visibleRemoved, format])
   const copy = (): void => {
-    void writeClipboard(visibleTexts.join('\n\n')).then((ok) => {
+    void writeClipboard(visibleTexts.join('\n\n')).then(ok => {
       if (!alive.current) return
       setCopyState(ok ? 'copied' : 'failed')
       if (copyTimer.current !== null) clearTimeout(copyTimer.current)

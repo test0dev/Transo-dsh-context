@@ -17,6 +17,7 @@ import { billedTokensOf, toCurrency, type CostCurrency } from '../cost'
 import { agentResolverOf } from '../fleetAgents'
 import type { FileEntry } from '../fileActivity'
 import type { CommsRow, FleetDelegationRow } from '../fleetDetail'
+import type { FleetSeriesState } from '../fleetSeries'
 import { agentPromptOf, agentReplyOf, type FleetDetailState } from '../fleetModel'
 import { taskOwnerIdOf, type FleetTeam } from '../fleetTeam'
 import { useFleetFileActivity } from '../fleetFileActivity'
@@ -55,6 +56,8 @@ import type { RichKit } from './richText'
 import { Section } from './section'
 import { createContextSettings, type ContextSettings } from '../settings'
 import { useLazyMount } from './useLazyMount'
+import { PulseIncrement } from './pulseIncrement'
+import { agentUsageOf, type PulseIncrementFlagEvent } from '../pulseIncrementModel'
 
 const DEFAULT_SETTINGS = createContextSettings()
 
@@ -208,9 +211,8 @@ function workSegmentsOf(groups: readonly PulseWorkGroup[]): WorkSegment[] {
       segments.push({ key: group.key, group, from: 0, to: group.items.length - 1 })
       continue
     }
-    for (let from = 0; from < group.items.length; from += WORK_SEGMENT_MAX) {
+    for (let from = 0; from < group.items.length; from += WORK_SEGMENT_MAX)
       segments.push({ key: `${group.key}#${from}`, group, from, to: Math.min(from + WORK_SEGMENT_MAX, group.items.length) - 1 })
-    }
   }
   return segments
 }
@@ -223,7 +225,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
   const revealedRef = useRef<string | null>(null)
   const pendingRevealRef = useRef<string | null>(null)
   const shownItems = useMemo(
-    () => (phase === 'all' ? props.visibleItems : props.visibleItems.filter(item => pulseWorkPhaseOf(item) === phase)),
+    () => phase === 'all' ? props.visibleItems : props.visibleItems.filter(item => pulseWorkPhaseOf(item) === phase),
     [phase, props.visibleItems],
   )
   const groups: readonly PulseWorkGroup[] = useMemo(() => pulseWorkGroupsOf(shownItems), [shownItems])
@@ -296,7 +298,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
         >
           {t('fleet.tasks.filterAll')}<span className="lc-kind-n">{counts.all}</span>
         </button>
-        {WORK_PHASES.map((entry) => {
+        {WORK_PHASES.map(entry => {
           const on = phase === entry
           return (
             <button
@@ -315,7 +317,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
       {shownItems.length > 0 ? (
         <div className="lc-pulse-work-body" ref={bodyRef}>
           {scope.topPad > 0 ? <div aria-hidden="true" style={{ height: scope.topPad }} /> : null}
-          {shownSegments.map((segment) => {
+          {shownSegments.map(segment => {
             const group = segment.group
             const owner = group.ownerId !== undefined ? props.agentOf(group.ownerId) : null
             const ownerName = group.ownerName ?? owner?.name
@@ -353,7 +355,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
                   </div>
                 )}
                 <ol className="lc-pulse-work-list">
-                  {group.items.slice(segment.from, segment.to + 1).map((item) => {
+                  {group.items.slice(segment.from, segment.to + 1).map(item => {
                     const focused = props.focusedTaskKey === item.key
                     const ownerSelected = item.ownerId !== undefined && item.ownerId === props.selectedAgent
                     const ownerLinked = item.ownerId !== undefined && item.ownerId === props.hoveredAgent
@@ -372,7 +374,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
                     return (
                       <li
                         key={item.key}
-                        ref={(el) => {
+                        ref={el => {
                           if (el !== null) itemRefs.current.set(item.key, el)
                           else itemRefs.current.delete(item.key)
                         }}
@@ -383,7 +385,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
                         }${ownerLinked ? ' lc-pulse-work-linked' : ''}`}
                         data-task={item.id}
                         style={{ '--lc-owner-hue': owner?.hue ?? 'var(--dsw-alias-border-l2)' } as CSSProperties}
-                        onClick={(ev) => {
+                        onClick={ev => {
                           if ((ev.target as HTMLElement).closest('button, .lc-pulse-work-detail')) return
                           props.onFocus(item)
                         }}
@@ -443,7 +445,7 @@ const PulseTasks = memo((props: PulseTasksProps): ReactElement => {
                         {item.blockedBy.length > 0 ? (
                           <div className="lc-pulse-work-deps">
                             <span>{t('fleet.tasks.dependsOn')}</span>
-                            {item.blockedBy.map((id) => {
+                            {item.blockedBy.map(id => {
                               const blocker = taskById.get(id)
                               return (
                                 <button key={id} type="button" data-dependency={id} onClick={() => { props.onFocusDependency(id) }}>
@@ -549,6 +551,7 @@ export interface MissionPulseProps {
   onPreviewFile?: (entry: FileEntry) => boolean
   locale?: LocaleService
   rich: RichKit
+  increment?: FleetSeriesState
   t: ViewKit['t']
 }
 
@@ -570,7 +573,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
   const [laneQuery, setLaneQuery] = useState('')
   const [workQuery, setWorkQuery] = useState('')
   const runningOnlyIds = useMemo(
-    () => (runningOnly ? runningOnlyNodeIdsOf(props.forest) : null),
+    () => runningOnly ? runningOnlyNodeIdsOf(props.forest) : null,
     [props.forest, runningOnly],
   )
   const agentOf = useMemo(
@@ -582,6 +585,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
     [props.agents],
   )
   const fleetAgentIds = useMemo(() => new Set(fileScopeOptions.map(agent => agent.id)), [fileScopeOptions])
+  const incrementUsage = useMemo(() => agentUsageOf(props.forest?.nodes), [props.forest])
   const workItems = useMemo(() => pulseWorkItemsOf(props.forest, props.team), [props.forest, props.team])
   const scopedRows = useMemo(
     () => selectedAgent === null ? [...props.comms] : props.comms.filter(row => includesAgent(row, selectedAgent)),
@@ -599,7 +603,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
   )
   const visibleEvents = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return scopedEvents.filter((item) => {
+    return scopedEvents.filter(item => {
       if (kind !== 'all' && pulseEventGroupOf(item) !== kind) return false
       if (needle === '') return true
       const from = agentOf(item.from)
@@ -650,12 +654,12 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
     }
     const running = new Set((props.forest?.nodes ?? []).filter(node => node.running).map(node => node.id))
     return {
-      lanes: [...map.values()].map((agent) => {
+      lanes: [...map.values()].map(agent => {
         const stats = statsOf(agent.id)
         return {
           agent,
           active: running.has(agent.id) || communicating.has(agent.id) || structural.has(agent.id),
-          ...(stats !== undefined ? { stats } : {}),
+          ...stats !== undefined ? { stats } : {},
         }
       }),
       links,
@@ -665,7 +669,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
     const scoped = selectedAgent === null ? workItems : workItems.filter(item => item.ownerId === selectedAgent)
     const needle = workQuery.trim().toLowerCase()
     if (needle === '') return scoped
-    return scoped.filter((item) => {
+    return scoped.filter(item => {
       const owner = item.ownerId !== undefined ? agentOf(item.ownerId).name : undefined
       const prompt = item.kind === 'agent' && item.ownerId !== undefined ? agentPromptOf(props.details, item.ownerId) : undefined
       return [item.id, item.subject, item.ownerName, owner, item.description, workSubjectOf(prompt, item.subject)]
@@ -710,6 +714,27 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
     setSelectedEventKey(null)
     if (opening) props.details.requestFull(delegation.to)
   }, [props.details, selectedDelegationKey])
+  const pickTeamEvent = useCallback((event: PulseIncrementFlagEvent): void => {
+    setKind('all')
+    setQuery('')
+    if (event.kind === 'delegation') {
+      const delegation = event.delegation
+      setSelectedEventKey(null)
+      setSelectedDelegationKey(delegation.key)
+      setSelectedAgent(delegation.to)
+      setTaskFilterId(null)
+      props.details.prioritize(delegation.to)
+      props.details.requestFull(delegation.to)
+      return
+    }
+    const row = event.row
+    setSelectedDelegationKey(null)
+    setSelectedEventKey(row.key)
+    setSelectedAgent(event.agentId)
+    setTaskFilterId(null)
+    props.details.prioritize(event.agentId)
+    if (row.clipped === true) props.details.requestFull(row.to)
+  }, [props.details])
   const focusTask = useCallback((item: PulseWorkItem): void => {
     const opening = focusedTaskKey !== item.key
     setFocusedTaskKey(opening ? item.key : null)
@@ -741,7 +766,7 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
     return null
   }, [selectedAgent, taskFilterId, taskOwnerId])
   const visibleFileAgents = useMemo<readonly string[] | null>(
-    () => (fileAgents === null ? null : fileAgents.filter(id => fleetAgentIds.has(id))),
+    () => fileAgents === null ? null : fileAgents.filter(id => fleetAgentIds.has(id)),
     [fileAgents, fleetAgentIds],
   )
   const effectiveAgents = scopedAgents ?? visibleFileAgents
@@ -759,14 +784,14 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
         label: taskFilterTask === undefined
           ? t('fleet.pulse.taskFilter', { id: pulseTaskBadgeOf(taskFilterId) })
           : `${t('fleet.pulse.taskFilter', { id: pulseTaskBadgeOf(taskFilterTask.id) })} · ${taskFilterTask.subject}`,
-        ...(taskOwnerScope !== null ? { hue: taskOwnerScope.hue, agentIds: [taskOwnerScope.id] } : { agentIds: [] }),
+        ...taskOwnerScope !== null ? { hue: taskOwnerScope.hue, agentIds: [taskOwnerScope.id] } : { agentIds: [] },
         onClear: clearTaskFilter,
       }
       : null
   const effectiveAgentIds = useMemo<readonly string[]>(
-    () => (effectiveAgents === null
+    () => effectiveAgents === null
       ? fileScopeOptions.map(agent => agent.id)
-      : effectiveAgents.filter(id => fleetAgentIds.has(id))),
+      : effectiveAgents.filter(id => fleetAgentIds.has(id)),
     [effectiveAgents, fileScopeOptions, fleetAgentIds],
   )
   const revisionOf = useMemo(
@@ -795,6 +820,28 @@ export function MissionPulse(props: MissionPulseProps): ReactElement {
         onRetry={() => { props.details.retryFamily() }}
         t={t}
       />
+      {props.increment !== undefined ? (
+        <PulseIncrement
+          currentId={props.sessionId ?? ''}
+          series={props.increment.series}
+          spans={props.increment.spans}
+          pending={props.increment.pending}
+          failed={props.increment.failed}
+          onRetry={props.increment.retry}
+          agents={props.agents}
+          usage={incrementUsage}
+          delegations={props.delegations}
+          comms={props.comms}
+          selectedAgent={selectedAgent}
+          hoveredAgent={hoveredAgent}
+          selectedEventKey={selectedEventKey}
+          selectedDelegationKey={selectedDelegationKey}
+          t={t}
+          onSelectAgent={selectAgent}
+          onHoverAgent={setHoveredAgent}
+          onPickTeamEvent={pickTeamEvent}
+        />
+      ) : null}
       <div className={`lc-pulse-main${props.forest !== null ? ' lc-pulse-main-graph' : ''}`}>
         {props.forest !== null ? (
           <div className="lc-col-graph">

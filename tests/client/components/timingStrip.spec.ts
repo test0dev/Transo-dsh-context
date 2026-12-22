@@ -23,7 +23,7 @@ describe('TimingStrip', () => {
     assert.deepEqual(segs.map(s => s.style.background), ['var(--color-blue-500)', 'var(--color-violet-500)', 'var(--color-pink-500)', 'var(--color-teal-500)', 'var(--color-slate-400)'])
     const ticks = queryAll(m.container, '.lc-tstrip-tick')
     assert.deepEqual(ticks.map(t => t.textContent), ['0', '10.0s', '20.0s', '30.0s', '40.0s'])
-    assert.deepEqual(ticks.map(t => (t).style.left), ['0%', '25%', '50%', '75%', '100%'])
+    assert.deepEqual(ticks.map(t => t.style.left), ['0%', '25%', '50%', '75%', '100%'])
     assert.ok(ticks[0].className.includes('lc-tstrip-tick-first'))
     assert.ok(!ticks[2].className.includes('lc-tstrip-tick-first') && !ticks[2].className.includes('lc-tstrip-tick-last'))
     assert.ok(ticks[4].className.includes('lc-tstrip-tick-last'))
@@ -66,13 +66,13 @@ describe('TimingStrip', () => {
 
   test('a span hover floats its tip and relays the kind; hairline ends pin 10% inward; an inert strip still floats its own tip', async () => {
     let relayed: string | null = 'unset'
-    const m = await mount(h(Strip, { spans: SPANS, hoverKey: null, onHoverKey: (k) => { relayed = k } }))
+    const m = await mount(h(Strip, { spans: SPANS, hoverKey: null, onHoverKey: k => { relayed = k } }))
     await hover(segsOf(m.container)[1])
     assert.equal(relayed, 'reasoning')
     const tip = query(m.container, '.lc-bar-tip')
     assert.ok(tip.className.includes('lc-bar-tip-on'))
     assert.equal(tip.textContent, `Reasoning 10.0s · ${timeOf(6_000)}`)
-    assert.equal((tip).style.left, '25%')
+    assert.equal(tip.style.left, '25%')
     await unhover(query(m.container, '.lc-tstrip-bar'))
     assert.equal(relayed, null)
     assertElementAttribute(m.container, '.lc-bar-tip', 'class', 'lc-tip lc-bar-tip')
@@ -108,7 +108,7 @@ describe('TimingStrip', () => {
     const spans: TimingSpan[] = []
     for (let i = 0; i < 700; i++) spans.push({ kind: i % 2 === 0 ? 'ttft' : 'tools', start: i * 1_000, end: i * 1_000 + 500 })
     let relayed: string | null = 'unset'
-    const m = await mount(h(Strip, { spans, onHoverKey: (k) => { relayed = k } }))
+    const m = await mount(h(Strip, { spans, onHoverKey: k => { relayed = k } }))
     assert.equal(segsOf(m.container).length, 0)
     const bar = query(m.container, '.lc-tstrip-bar')
     await act(async () => { bar.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10 })) })

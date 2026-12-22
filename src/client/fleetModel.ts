@@ -69,7 +69,7 @@ export function useFleetModel(
   active: boolean,
   coalesceMs = 0,
 ): FleetModel {
-  const face = useMemo(() => (active ? sessionsFaceOf(ctx) : null), [ctx, active])
+  const face = useMemo(() => active ? sessionsFaceOf(ctx) : null, [ctx, active])
   const snapshot = useSessionsSnapshot(face, coalesceMs)
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function useFleetModel(
   const forced = useRef(new Set<string>())
   const [invalidationVersion, setInvalidationVersion] = useState(0)
 
-  useEffect(() => subscribeInvalidations((event) => {
+  useEffect(() => subscribeInvalidations(event => {
     if (event.kind !== 'pricing' && event.kind !== 'heads') return
     for (const [id, head] of landed) {
       if (event.kind === 'pricing' && !headNeedsRefresh(head)) continue
@@ -105,9 +105,9 @@ export function useFleetModel(
   useEffect(() => {
     if (forest === null) return
     const attach = (pending: Promise<ContextTimeline | null>, id: string): void => {
-      void pending.then((head) => {
+      void pending.then(head => {
         if (head === null) return
-        setLanded((prev) => {
+        setLanded(prev => {
           const next = new Map(prev)
           next.delete(id)
           next.set(id, head)
@@ -127,7 +127,7 @@ export function useFleetModel(
     }
     if (pending.length === 0) return
     if (pending.length > 1) {
-      void readHeads(heads, pending.map(entry => entry.id)).then((reads) => {
+      void readHeads(heads, pending.map(entry => entry.id)).then(reads => {
         for (const entry of pending) {
           const head = reads.get(entry.id)
           if (head !== undefined) attach(Promise.resolve(head), entry.id)
@@ -231,9 +231,9 @@ function factOf(detail: FleetDetail, updatedAt: number): FleetFact {
     messagesTotal: detail.messagesTotal ?? detail.messages.length,
     needsHistory: detail.messagesTotal !== undefined && detail.messagesTotal > detail.messages.length,
     delegations: detail.delegations ?? [],
-    ...(detail.initialPrompt !== undefined ? { initialPrompt: detail.initialPrompt } : {}),
-    ...(detail.lastReply !== undefined ? { lastReply: detail.lastReply } : {}),
-    ...(detail.roster !== undefined ? { roster: detail.roster } : {}),
+    ...detail.initialPrompt !== undefined ? { initialPrompt: detail.initialPrompt } : {},
+    ...detail.lastReply !== undefined ? { lastReply: detail.lastReply } : {},
+    ...detail.roster !== undefined ? { roster: detail.roster } : {},
   }
 }
 
@@ -366,7 +366,7 @@ interface Task {
 }
 
 export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: string } = {}): FleetDetailState {
-  const owned = useMemo(() => (cache === undefined ? new FleetDetailCache() : null), [cache])
+  const owned = useMemo(() => cache === undefined ? new FleetDetailCache() : null, [cache])
   const ledger = cache ?? owned as FleetDetailCache
   const scopeKey = options.scopeKey
   const [store, setStore] = useState<DetailStore>(INITIAL_STORE)
@@ -407,7 +407,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
   }
 
   const update = (change: (prev: DetailStore) => Partial<DetailStore>): void => {
-    setStore((prev) => {
+    setStore(prev => {
       const next = { ...prev, ...change(prev) }
       next.family = familyOf(desired.current, landedStamp.current, factsRef.current, countsRef.current, failed.current)
       return next
@@ -546,7 +546,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
       failOrRetry('preview', id, task.stamps.get(id) as number)
     }
     trimFacts(factsRef.current)
-    update((prev) => {
+    update(prev => {
       const landedMap = new Map(prev.landed)
       for (const [id, entry] of landed) {
         landedMap.delete(id)
@@ -574,7 +574,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
       if (landed.has(id)) continue
       failOrRetry('history', id, task.stamps.get(id) as number)
     }
-    update((prev) => {
+    update(prev => {
       const historyMap = new Map(prev.historyLanded)
       for (const [id, entry] of landed) {
         historyMap.delete(id)
@@ -611,15 +611,15 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
       ? { pending: markPending(prev.pending, task.ids) }
       : { historyPending: markPending(prev.historyPending, task.ids) })
     let batch: FleetBatch | null
-    if (legacy.current) {
+    if (legacy.current)
       batch = await singlesOf(task)
-    } else {
+    else {
       try {
         batch = await ledger.fetchBatch(task.ids, task.kind, root.current?.id, controller.signal)
       } catch {
-        if (controller.signal.aborted) {
+        if (controller.signal.aborted)
           batch = null
-        } else {
+        else {
           legacy.current = true
           batch = await singlesOf(task)
         }
@@ -667,17 +667,16 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
       const rootEntry: PayloadEntry = { detail, updatedAt: rootStamp, bytes: detailBytes(detail) }
       landedStamp.current.set(rootId, rootStamp)
       factsRef.current.set(rootId, factOf(detail, rootStamp))
-      if (summary !== null) {
+      if (summary !== null)
         for (const id of Object.keys(summary.counts)) countsRef.current.set(id, summary.counts[id])
-      }
       trimFacts(factsRef.current)
-      update((prev) => {
+      update(prev => {
         const landedMap = new Map(prev.landed)
         landedMap.delete(rootId)
         landedMap.set(rootId, rootEntry)
         trimPayloads(landedMap, LANDED_MAX, LANDED_BYTES_MAX, priority.current)
         return {
-          ...(summary === null ? {} : { summary }),
+          ...summary === null ? {} : { summary },
           landed: landedMap,
           facts: new Map(factsRef.current),
           pending: withoutIds(prev.pending, [rootId]),
@@ -687,7 +686,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
     }
     const fallback = (): void => {
       legacy.current = true
-      void ledger.fetch(rootId, rootStamp).then((detail) => {
+      void ledger.fetch(rootId, rootStamp).then(detail => {
         if (!mounted.current || controller.signal.aborted) return
         if (detail === null) {
           aborts.current.delete(controller)
@@ -698,7 +697,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
         landRoot(detail, null)
       })
     }
-    void ledger.fetchSummary(rootId, controller.signal).then((summary) => {
+    void ledger.fetchSummary(rootId, controller.signal).then(summary => {
       if (summary === null) {
         fallback()
         return
@@ -730,15 +729,12 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
       }
     }
     desired.current = next
-    for (const key of [...retryAt.current.keys()]) {
+    for (const key of [...retryAt.current.keys()])
       if (staleStampKey(key, next)) retryAt.current.delete(key)
-    }
-    for (const key of [...attempts.current.keys()]) {
+    for (const key of [...attempts.current.keys()])
       if (staleStampKey(key, next)) attempts.current.delete(key)
-    }
-    for (const key of [...failed.current]) {
+    for (const key of [...failed.current])
       if (staleStampKey(key.replace('@', ':'), next)) failed.current.delete(key)
-    }
     recordCounts()
     if (summaryStamp.current > Number.NEGATIVE_INFINITY) {
       clearSummaryTimer()
@@ -746,9 +742,8 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
         summaryTimer.current = null
         requestSummary(request.rootId, request.rootStamp)
       }, REFRESH_DELAY_MS)
-    } else {
+    } else
       requestSummary(request.rootId, request.rootStamp)
-    }
     if (changed) publish()
     schedule(0)
   }
@@ -769,7 +764,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
     fullRequested.current.set(id, stamp)
     fullInFlight.current.add(id)
     update(prev => ({ fullPending: markPending(prev.fullPending, [id]) }))
-    void ledger.fetch(id, stamp, true).then((detail) => {
+    void ledger.fetch(id, stamp, true).then(detail => {
       if (!mounted.current || fullRequested.current.get(id) !== stamp) return
       fullInFlight.current.delete(id)
       if (detail === null) {
@@ -777,7 +772,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
         update(prev => ({ fullPending: withoutIds(prev.fullPending, [id]) }))
         return
       }
-      update((prev) => {
+      update(prev => {
         const fullLanded = new Map(prev.fullLanded)
         fullLanded.delete(id)
         fullLanded.set(id, detail)
@@ -808,7 +803,7 @@ export function useFleetDetails(cache?: FleetDetailCache, options: { scopeKey?: 
     schedule(0)
   }
 
-  useEffect(() => subscribeInvalidations((event) => {
+  useEffect(() => subscribeInvalidations(event => {
     if (event.kind !== 'fleet') return
     if (event.sessionId !== undefined && event.sessionId !== root.current?.id) return
     summaryStamp.current = Number.NEGATIVE_INFINITY

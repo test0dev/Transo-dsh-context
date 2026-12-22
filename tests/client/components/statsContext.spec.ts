@@ -288,7 +288,7 @@ describe('StatsContext', () => {
       onTeamClick: () => {},
     }))
     await flush()
-    const expected = [IconCompareSplitOutlineRegular, IconSparkleRegular, IconApiOutlineRegular, IconAgentPresetOutlineRegular].map((Icon) => {
+    const expected = [IconCompareSplitOutlineRegular, IconSparkleRegular, IconApiOutlineRegular, IconAgentPresetOutlineRegular].map(Icon => {
       const markup = renderToStaticMarkup(h(Icon, { size: 12, className: 'lc-pi-labelicon' }))
       return markup.slice(markup.indexOf('>') + 1, markup.lastIndexOf('</svg>'))
     })
@@ -314,8 +314,8 @@ describe('StatsContext', () => {
       cost: COST,
       costRead: OWN_READ,
       locale: 'en',
-      onToolPick: (tool) => { toolPicks.push(tool) },
-      onCommandPick: (program) => { picks.push(program) },
+      onToolPick: tool => { toolPicks.push(tool) },
+      onCommandPick: program => { picks.push(program) },
     }))
     await flush()
     assertElementTexts(m.container, '.lc-ledger-total', ['0', '8', '626', '3.0M/$0.45'])
@@ -477,7 +477,7 @@ describe('StatsContext', () => {
     const m = await mount(h(StatsContext, {
       counts: { turns: 1, steps: 2, injects: 3, compactions: 2, prunes: 1, skills: 0 },
       files: NO_FILES, tools: [], locale: 'en',
-      onEventsClick: (kind) => { opened.push(kind) },
+      onEventsClick: kind => { opened.push(kind) },
     }))
     await flush()
     const tile = query(m.container, '.lc-core-kv-events')
@@ -510,7 +510,7 @@ describe('StatsContext', () => {
 
   test('the hinge figures fire their jump on click and keyboard', async () => {
     const calls: string[] = []
-    const m = await mount(h(StatsContext, { counts: NO_COUNTS, answers: 1, files: NO_FILES, tools: [], locale: 'en', onJump: (j) => { calls.push(j) } }))
+    const m = await mount(h(StatsContext, { counts: NO_COUNTS, answers: 1, files: NO_FILES, tools: [], locale: 'en', onJump: j => { calls.push(j) } }))
     await flush()
     const cells = queryAll(m.container, '.lc-core-kv-btn')
     assert.equal(cells.length, 4)
@@ -533,7 +533,7 @@ describe('StatsContext', () => {
 
   test('the I/O chips fire their jumps on click and keyboard, and the band wedges pick the same jump', async () => {
     const calls: string[] = []
-    const m = await mount(h(StatsContext, { counts: NO_COUNTS, humanInputs: 2, files: { reads: 18, writes: 13, searches: 4, images: 9 }, tools: [], locale: 'en', onJump: (j) => { calls.push(j) } }))
+    const m = await mount(h(StatsContext, { counts: NO_COUNTS, humanInputs: 2, files: { reads: 18, writes: 13, searches: 4, images: 9 }, tools: [], locale: 'en', onJump: j => { calls.push(j) } }))
     await flush()
     const chips = queryAll(m.container, '.lc-ledger-in-chips .lc-ledger-chip')
     assert.deepEqual(chips.map(el => el.getAttribute('title')), [null, DICT_EN['stats.filesJump'], DICT_EN['stats.filesJump'], DICT_EN['stats.filesJump'], DICT_EN['stats.filesJump']])
@@ -561,7 +561,7 @@ describe('StatsContext — the subagent split (injected seat)', () => {
   test('the family figure merges the subagent usage in; the split cells price each share alone', async () => {
     for (const own of [OWN_READ, undefined] as const) {
       const Stats = makeStatsContext(kit, () => ({ usage: SUB, count: 2, costRead: SUB_READ }))
-      const m = await mount(h(Stats, { counts: NO_COUNTS, files: NO_FILES, tools: [], ...(own !== undefined ? { cost: COST, costRead: own } : {}), locale: 'en' }))
+      const m = await mount(h(Stats, { counts: NO_COUNTS, files: NO_FILES, tools: [], ...own !== undefined ? { cost: COST, costRead: own } : {}, locale: 'en' }))
       await flush()
       assert.deepEqual(costCellsOf(m.container), own !== undefined ? ['Fleet?3.0M/$0.45', 'Current Agent?1.0M/$0.30', 'Subagents × 2?2.0M/$0.15'] : ['Fleet?2.0M/$0.15', 'Current Agent?0/—', 'Subagents × 2?2.0M/$0.15'])
       if (own !== undefined) {
@@ -571,9 +571,8 @@ describe('StatsContext — the subagent split (injected seat)', () => {
         assert.ok(ownTip.includes('for deepseek · deepseek-v4-flash.'))
         assert.ok(!ownTip.includes('glm-5.3-flash'), 'the own tip never borrows a subagent face')
         const subTip = costTipOf(m.container, 'sub')
-        for (const part of ['every descendant subagent session', 'all levels', 'for zhipuai · glm-5.3-flash.']) {
+        for (const part of ['every descendant subagent session', 'all levels', 'for zhipuai · glm-5.3-flash.'])
           assert.ok(subTip.includes(part), `the sub tip carries: ${part}`)
-        }
       }
       await m.unmount()
     }
@@ -646,8 +645,8 @@ describe('StatsContext — the real subagent-cost seat (makeSubagentCost)', () =
       nodes: [],
       droppedNodes: 0,
       archive: [],
-      ...(cost !== undefined ? { cost } : {}),
-      ...(costRead !== undefined ? { costRead } : {}),
+      ...cost !== undefined ? { cost } : {},
+      ...costRead !== undefined ? { costRead } : {},
     }
   }
 
@@ -659,7 +658,7 @@ describe('StatsContext — the real subagent-cost seat (makeSubagentCost)', () =
     }
     readonly list = {
       getSnapshot: (): unknown => this.state,
-      subscribe: (fn: () => void): (() => void) => {
+      subscribe: (fn: () => void): () => void => {
         this.listeners.add(fn)
         return () => { this.listeners.delete(fn) }
       },
@@ -685,7 +684,7 @@ describe('StatsContext — the real subagent-cost seat (makeSubagentCost)', () =
     let release: ((value: unknown) => void) | undefined
     vi.stubGlobal('fetch', async (_url: unknown, init: { body: string }) => {
       calls.push(String((JSON.parse(init?.body) as { sessionId?: unknown }).sessionId))
-      return await new Promise((resolve) => { release = resolve })
+      return await new Promise(resolve => { release = resolve })
     })
     const SUB_WARM: SessionCostUsage = {
       'zai-coding-cn': { 'glm-5.3-flash': { peak: { uncached: 2_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } } },
@@ -862,7 +861,7 @@ describe('StatsContext — the real subagent-cost seat (makeSubagentCost)', () =
       [new TestClientCtx({ services: { sessions: face } }), undefined],
     ] as const) {
       const Stats = makeStatsContext(kit, makeSubagentCost(asClientCtx(ctx), makeAgentHeads()))
-      const m = await mount(h(Stats, { counts: NO_COUNTS, files: NO_FILES, tools: [], locale: 'en', ...(sessionId !== undefined ? { sessionId } : {}) }))
+      const m = await mount(h(Stats, { counts: NO_COUNTS, files: NO_FILES, tools: [], locale: 'en', ...sessionId !== undefined ? { sessionId } : {} }))
       await flush()
       assert.deepEqual(calls, [])
       assert.deepEqual(costCellsOf(m.container), ['Fleet?0/—', 'Current Agent?0/—', 'Subagents × 0?—/—'])
@@ -880,7 +879,7 @@ describe('makeSubagentCost — batch head channel', () => {
     }
     readonly list = {
       getSnapshot: (): unknown => this.state,
-      subscribe: (fn: () => void): (() => void) => {
+      subscribe: (fn: () => void): () => void => {
         this.listeners.add(fn)
         return () => { this.listeners.delete(fn) }
       },

@@ -87,7 +87,7 @@ const CODE_LANGS: (readonly [readonly string[], string, string, string])[] = [
 
 function badgeTextColor(hex: string): string {
   const n = parseInt(hex.slice(1), 16)
-  const luminance = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  const luminance = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255
   return luminance < 0.6 ? '#ffffff' : '#1f2328'
 }
 
@@ -106,9 +106,8 @@ const EXT_BUCKETS: (readonly [readonly string[], string, string])[] = [
 function dirGlyph(base: string): FileGlyph {
   if (base === '' || base === '.') return { glyph: '🏠', tip: 'files.glyph.root' }
   const name = base.toLowerCase()
-  for (const [names, glyph, tip] of DIR_BUCKETS) {
+  for (const [names, glyph, tip] of DIR_BUCKETS)
     if (names.includes(name)) return { glyph, tip }
-  }
   if (name.startsWith('.')) return { glyph: '🗄️', tip: 'files.glyph.hidden' }
   return { glyph: '📁', tip: 'files.form.dir' }
 }
@@ -125,12 +124,10 @@ function fileGlyph(base: string): FileGlyph {
   if (name === 'license' || name.startsWith('license.') || name === 'copying') return { glyph: '⚖️', tip: 'files.glyph.license' }
   if (name === '.env' || name.startsWith('.env.')) return { glyph: '⚙️', tip: 'files.glyph.config' }
   if (ext !== '') {
-    for (const [exts, label, color, tip] of CODE_LANGS) {
+    for (const [exts, label, color, tip] of CODE_LANGS)
       if (exts.includes(ext)) return { glyph: label, tip, color, text: badgeTextColor(color) }
-    }
-    for (const [exts, glyph, tip] of EXT_BUCKETS) {
+    for (const [exts, glyph, tip] of EXT_BUCKETS)
       if (exts.includes(ext)) return { glyph, tip }
-    }
   }
   return { glyph: '📄', tip: 'files.form.text' }
 }
@@ -227,7 +224,7 @@ type DisplayStyle = 'windows' | 'posix'
 
 export function displayStyleOf(path: string, workspace: string | undefined): DisplayStyle {
   if (path.startsWith('/')) return 'posix'
-  if (isWindowsPath(path) || (workspace !== undefined && isWindowsPath(workspace))) return 'windows'
+  if (isWindowsPath(path) || workspace !== undefined && isWindowsPath(workspace)) return 'windows'
   return workspace === undefined && path.includes('\\') ? 'windows' : 'posix'
 }
 
@@ -273,7 +270,7 @@ function aggregateOps(ops: readonly FileOp[], before: number | null): FileActivi
         added: 0,
         removed: 0,
         ops: [],
-        ...(op.pattern === true ? { pattern: true as const } : {}),
+        ...op.pattern === true ? { pattern: true as const } : {},
       }
       byPath.set(op.path, entry)
     }
@@ -314,7 +311,7 @@ export function mergeByDisplay(entries: readonly FileEntry[], workspace: string 
 export function activityOfOps(ops: readonly FileOpRecord[], archive: readonly SurfaceNode[], before: number | null): FileActivity {
   const goneBySeq = new Map<number, number>()
   for (const n of archive) if (n.gone !== undefined) goneBySeq.set(n.seq, n.gone)
-  const joined = ops.map((op) => {
+  const joined = ops.map(op => {
     const gone = goneBySeq.get(surfaceSeqOf(op))
     return gone !== undefined && op.gone === undefined ? { ...op, gone } : op
   })
@@ -341,9 +338,9 @@ function subCallOf(block: unknown): SubCall | null {
     name: call.name,
     argsRaw: call.argsRaw,
     seq: b.seq,
-    ...(typeof b.time === 'number' ? { time: b.time } : {}),
-    ...(b.isError === true ? { err: true } : { err: false }),
-    ...(Array.isArray(b.subCalls) ? { subCalls: b.subCalls } : {}),
+    ...typeof b.time === 'number' ? { time: b.time } : {},
+    ...b.isError === true ? { err: true } : { err: false },
+    ...Array.isArray(b.subCalls) ? { subCalls: b.subCalls } : {},
   }
 }
 
@@ -373,10 +370,10 @@ function foldSubCalls(
         tool: sub.name,
         argsRaw: sub.argsRaw,
         err: sub.err,
-        ...(sub.time !== undefined ? { time: sub.time } : {}),
-        ...(parent.gone !== undefined ? { gone: parent.gone } : {}),
+        ...sub.time !== undefined ? { time: sub.time } : {},
+        ...parent.gone !== undefined ? { gone: parent.gone } : {},
         parent: parent.seq,
-        ...(program !== undefined ? { program } : {}),
+        ...program !== undefined ? { program } : {},
       }))
       if (sub.subCalls !== undefined) foldSubCalls(sub.subCalls, parent, program, ops, seen, depth + 1)
     }
@@ -402,13 +399,12 @@ export function activityOf(
         argsRaw: conv?.call?.argsRaw,
         meta: conv?.meta,
         err: n.err === true || conv?.isError === true,
-        ...(n.time !== undefined ? { time: n.time } : {}),
-        ...(n.gone !== undefined ? { gone: n.gone } : {}),
+        ...n.time !== undefined ? { time: n.time } : {},
+        ...n.gone !== undefined ? { gone: n.gone } : {},
       }))
       const subCalls = conv?.subCalls
-      if (subCalls !== undefined && subCalls.length > 0) {
+      if (subCalls !== undefined && subCalls.length > 0)
         foldSubCalls(subCalls, n, programOf(conv), ops, new Set<object>(), 1)
-      }
     } catch {
     }
   }
@@ -417,8 +413,7 @@ export function activityOf(
 
 export function locateStepOf(requests: RequestRecord[], seq: number, gone: number | undefined): number | 'live' | null {
   const sorted = requests.slice().sort((a, b) => a.seq - b.seq)
-  for (const r of sorted) {
+  for (const r of sorted)
     if (r.seq > seq && (gone === undefined || gone > r.seq)) return r.seq
-  }
   return gone === undefined ? 'live' : null
 }

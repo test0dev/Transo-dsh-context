@@ -33,8 +33,8 @@ function deltaOf(
   const source: AssembleSource = {
     nodes: state.surface,
     archive: state.archived,
-    ...(state.systems !== undefined ? { systems: state.systems } : {}),
-    ...(state.systemArchive !== undefined ? { systemArchive: state.systemArchive } : {}),
+    ...state.systems !== undefined ? { systems: state.systems } : {},
+    ...state.systemArchive !== undefined ? { systemArchive: state.systemArchive } : {},
   }
   const contextHeaders: ContextHeaders = { headers: [...headers] }
   const view = assemble(source, contextHeaders, request.seq)
@@ -68,7 +68,7 @@ export function watchDeltaChannel(
     path: DELTA_ROUTE,
     label: 'dsh-context: delta route',
     gate,
-    handler: (c) => {
+    handler: c => {
       const sessions = c.get('sessions') as { get?(id: string): unknown } | undefined
       const getSession = typeof sessions?.get === 'function' ? sessions.get.bind(sessions) : undefined
 
@@ -80,9 +80,8 @@ export function watchDeltaChannel(
         const sessionId = body?.sessionId
         const seq = seqOf(body?.seq)
         const baseSeq = seqOf(body?.baseSeq)
-        if (typeof sessionId !== 'string' || sessionId === '' || seq === undefined || baseSeq === undefined) {
+        if (typeof sessionId !== 'string' || sessionId === '' || seq === undefined || baseSeq === undefined)
           return failure('dsh-context/bad-request', 'sessionId, seq and baseSeq are required')
-        }
 
         try {
           const session = getSession?.(sessionId)

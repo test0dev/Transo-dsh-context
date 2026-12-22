@@ -240,23 +240,23 @@ export function makeContextView(
     const historyFace = useHistoryFace()
 
     const fetchContent = useMemo(
-      () => (typeof sessionId === 'string' && sessionId !== '' && historyFace !== undefined
+      () => typeof sessionId === 'string' && sessionId !== '' && historyFace !== undefined
         ? makeContentFetcher(() => sessionAddressOf(ctx, sessionId))
-        : undefined),
+        : undefined,
       [ctx, sessionId, historyFace],
     )
     const fetchHeader = useMemo(
-      () => (typeof sessionId === 'string' && sessionId !== '' && historyFace !== undefined
+      () => typeof sessionId === 'string' && sessionId !== '' && historyFace !== undefined
         ? makeHeaderFetcher(() => sessionAddressOf(ctx, sessionId))
-        : undefined),
+        : undefined,
       [ctx, sessionId, historyFace],
     )
     const fetchDelta = useMemo(
-      () => (typeof sessionId === 'string' && sessionId !== '' ? makeDeltaFetcher(sessionId) : undefined),
+      () => typeof sessionId === 'string' && sessionId !== '' ? makeDeltaFetcher(sessionId) : undefined,
       [sessionId],
     )
     const fetchOlderCommands = useMemo(
-      () => (typeof sessionId === 'string' && sessionId !== '' ? makeCommandPager(sessionId) : undefined),
+      () => typeof sessionId === 'string' && sessionId !== '' ? makeCommandPager(sessionId) : undefined,
       [sessionId],
     )
 
@@ -309,7 +309,7 @@ export function makeContextView(
       /* v8 ignore next 1 */
       if (col === null) return
       const next = browserCapOf([...col.children].map(el => el.getBoundingClientRect()))
-      setBrowserCap(prev => (prev === next ? prev : next))
+      setBrowserCap(prev => prev === next ? prev : next)
     }, [])
     useEffect(() => {
       syncBrowserCap()
@@ -398,7 +398,7 @@ export function makeContextView(
     }
     const shownEvents = kindFilter === 'all' ? events : events.filter(e => e.kind === kindFilter)
     const displayRequests = useMemo(
-      () => (granularity === 'turn' ? aggregateByTurn(requests) : requests),
+      () => granularity === 'turn' ? aggregateByTurn(requests) : requests,
       [requests, granularity],
     )
     const stepsOf = useMemo(() => turnStepsOf(requests), [requests])
@@ -410,9 +410,9 @@ export function makeContextView(
     const dnaEager = dnaAllowed && displayRequests.length <= DNA_LAZY_MIN
     const dnaCacheOwner = useMemo(() => ({ data, headers }), [data, headers])
     const dnaBands = useMemo(
-      () => (dnaEager
+      () => dnaEager
         ? cachedByData(dnaCacheOwner, `dna:${granularity}`, () => displayRequests.map(req => timelineBandsOf(assembleCached(data, headers, req.seq))))
-        : null),
+        : null,
       [dnaEager, dnaCacheOwner, data, headers, displayRequests, granularity],
     )
     const dnaAt = useMemo(() => {
@@ -457,7 +457,7 @@ export function makeContextView(
       return subscribeContextFocus(take)
     }, [sessionId])
 
-    useContextViewRelay(sessionId, (target) => {
+    useContextViewRelay(sessionId, target => {
       if (target === 'commands') {
         setCommandReveal(n => n + 1)
         return
@@ -506,9 +506,8 @@ export function makeContextView(
     for (let i = 0; i < displayRequests.length; i++) if (displayRequests[i].seq === selectedSeq) pinnedIdx = i
     const pinnedReq = pinnedIdx >= 0 ? displayRequests[pinnedIdx] : null
     let activeIdx = -1
-    if (hoveredSeq !== null) {
+    if (hoveredSeq !== null)
       for (let i = 0; i < displayRequests.length; i++) if (displayRequests[i].seq === hoveredSeq) { activeIdx = i; break }
-    }
     if (activeIdx < 0) activeIdx = pinnedIdx
     if (activeIdx < 0 && displayRequests.length > 0) activeIdx = displayRequests.length - 1
     const activeReq = activeIdx >= 0 ? displayRequests[activeIdx] : null
@@ -518,18 +517,18 @@ export function makeContextView(
       filesBefore = ri + 1 < requests.length ? requests[ri + 1].seq : null
     }
     const brief = useMemo(
-      () => (activeReq !== null ? briefOf(briefList, displayRequests, activeIdx) : null),
+      () => activeReq !== null ? briefOf(briefList, displayRequests, activeIdx) : null,
       [activeReq, briefList, displayRequests, activeIdx],
     )
     const convOf = useCallback((seq: number): ConversationNodeLike | undefined => bySeq.get(seq), [bySeq])
 
     const fileCacheOwner = useMemo(() => ({ data, bySeq }), [data, bySeq])
     const fileActivity = useMemo(
-      () => cachedByData(fileCacheOwner, `files:${String(filesBefore)}`, () => (
+      () => cachedByData(fileCacheOwner, `files:${String(filesBefore)}`, () =>
         data.fileOps !== undefined
           ? activityOfOps(data.fileOps, data.archive, filesBefore)
-          : activityOf(briefList, convOf, filesBefore)
-      )),
+          : activityOf(briefList, convOf, filesBefore),
+      ),
       [fileCacheOwner, data, briefList, convOf, filesBefore],
     )
     const ioTotals = useMemo(
@@ -589,7 +588,7 @@ export function makeContextView(
       /* v8 ignore next 1 */
       if (activeReq === null) return
       const next = isResponse && activeIdx + 1 < displayRequests.length ? displayRequests[activeIdx + 1] : null
-      const step: number | 'live' = isResponse ? (next !== null ? next.seq : 'live') : activeReq.seq
+      const step: number | 'live' = isResponse ? next !== null ? next.seq : 'live' : activeReq.seq
       setNodeFocus({ step, key: `n${String(node.seq)}`, cat: node.cat })
       revealBrowserIfOffscreen(rootRef.current)
     }, [activeReq, activeIdx, displayRequests])
@@ -602,9 +601,9 @@ export function makeContextView(
         return m
       })
     , [data])
-    const canEventFocus = useCallback((ev: ContextEventRecord): boolean => (
+    const canEventFocus = useCallback((ev: ContextEventRecord): boolean =>
       BOUNDARY_EVENT_KINDS.has(ev.kind) ? boundaryIndex(requests, ev.seq) >= 0 : true
-    ), [requests])
+    , [requests])
     const revealStep = useCallback((seq: number): void => {
       const idx = boundaryIndex(requests, seq)
       /* v8 ignore next 1 */
@@ -647,9 +646,8 @@ export function makeContextView(
     const head = headlineOf(data, pressure, breakdown)
 
     let activeTurn: number | null = hoverTurn
-    if (activeTurn === null && hoveredSeq !== null) {
+    if (activeTurn === null && hoveredSeq !== null)
       for (const req of displayRequests) if (req.seq === hoveredSeq) { activeTurn = req.turn ?? null; break }
-    }
 
     const timelineHoverCat = hoverCat !== null && hoverCat !== 'free' ? hoverCat : null
 
@@ -736,7 +734,7 @@ export function makeContextView(
                 { value: 'none', label: t('timeline.none'), title: t('timeline.noneTip'), ariaLabel: t('timeline.noneAria') },
               ]}
               ariaLabel={t('timeline.metric')}
-              onChange={(next) => { setMetric(metricOfChoice(next)) }}
+              onChange={next => { setMetric(metricOfChoice(next)) }}
             />
           </span>
           <div className="lc-timeline-ctl">
@@ -767,13 +765,13 @@ export function makeContextView(
           </div>
         </div>
         {displayRequests.length === 0
-          ? (detailReady
+          ? detailReady
             ? <TimelineReserved catLabel={catLabel}><div className="lc-empty">{t('timeline.empty')}</div></TimelineReserved>
             : <TimelineReserved catLabel={catLabel}>
               {remote.kind === 'failed'
                 ? <DetailNote state="failed" onRetry={remote.retry} />
                 : <SkeletonPlot />}
-            </TimelineReserved>)
+            </TimelineReserved>
           : (
             <div>
               {overview
@@ -784,7 +782,7 @@ export function makeContextView(
                     events={events}
                     onPickMilestone={pickMilestone}
                     onPickCat={revealCat}
-                    onPickTurn={(turn) => {
+                    onPickTurn={turn => {
                       setGranularity('turn')
                       let seq: number | null = null
                       for (const req of displayRequests) if ((req.turn ?? 0) === turn) seq = req.seq
@@ -805,14 +803,14 @@ export function makeContextView(
                     dnaAt={dnaAt}
                     deltaMaxima={deltaMaxima}
                     onPickBand={revealBand}
-                    onPickTurn={(turn) => { setGranularity('turn'); setFocusTurn(turn) }}
+                    onPickTurn={turn => { setGranularity('turn'); setFocusTurn(turn) }}
                     onFocusTurnHandled={() => { setFocusTurn(null) }}
                     onFocusSeqHandled={() => { setFocusSeq(null) }}
                   />
                 )}
               <RequestDetail
                 request={activeReq}
-                prev={timelineMode === 'delta' && activeIdx >= 0 ? (activeIdx > 0 ? displayRequests[activeIdx - 1] : null) : undefined}
+                prev={timelineMode === 'delta' && activeIdx >= 0 ? activeIdx > 0 ? displayRequests[activeIdx - 1] : null : undefined}
                 /* v8 ignore next 1 */
                 marker={activeReq !== null ? markerOf(activeReq) : undefined}
                 brief={brief}
@@ -851,7 +849,7 @@ export function makeContextView(
         dna={dna}
         onDnaChange={setDna}
         delta={timelineMode === 'delta'}
-        onDeltaChange={(on) => { switchTimelineMode(on ? 'delta' : 'total') }}
+        onDeltaChange={on => { switchTimelineMode(on ? 'delta' : 'total') }}
         locale={activeLocale}
         session={sessionKey}
         workspace={workspace}
@@ -903,7 +901,7 @@ export function makeContextView(
                   {t('events.title')}
                 </span>
                 <div className="lc-kinds @max-[380px]/lc-card:flex-wrap">
-                  {EVENT_FILTERS.map((k) => {
+                  {EVENT_FILTERS.map(k => {
                     const n = kindCounts[k]
                     const active = kindFilter === k
                     return (

@@ -76,6 +76,17 @@ describe('panelSeries: step increments', () => {
     assert.deepEqual(panelStepsOf([request({ seq: 1 })]), [])
   })
 
+  test('a step carries the request active time only when the request reports one', () => {
+    const steps = panelStepsOf([
+      request({ seq: 1, activeMs: 700 }),
+      request({ seq: 3, activeMs: 4_250 }),
+      request({ seq: 5, activeMs: 0 }),
+      request({ seq: 7 }),
+    ])
+    assert.deepEqual(steps.map(step => step.activeMs), [4_250, 0, undefined])
+    assert.equal('activeMs' in steps[2], false)
+  })
+
   test('a long series shows the last twenty requests, each against the request before it', () => {
     const rows = Array.from({ length: 22 }, (_, index) => request({
       seq: 1 + index,
@@ -203,7 +214,7 @@ describe('panelSeries: facts read', () => {
   function stubFetch(value: unknown, calls: { body?: Record<string, unknown>; signal?: AbortSignal }[] = []): void {
     vi.stubGlobal('fetch', async (input: unknown, init?: { body?: string; signal?: AbortSignal }) => {
       const body = JSON.parse(init?.body ?? '{}') as Record<string, unknown>
-      calls.push({ body, ...(init?.signal === undefined ? {} : { signal: init.signal }) })
+      calls.push({ body, ...init?.signal === undefined ? {} : { signal: init.signal } })
       return { ok: String(input) === 'api/dsh-context/facts', json: async () => value }
     })
   }

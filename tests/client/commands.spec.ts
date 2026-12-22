@@ -458,7 +458,7 @@ function envelope(value: unknown, status = 200): { ok: boolean; status: number; 
   return jsonReply({ ok: true, value }, status)
 }
 
-const decodeNumber = (value: unknown): number | null => (typeof value === 'number' ? value : null)
+const decodeNumber = (value: unknown): number | null => typeof value === 'number' ? value : null
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -684,9 +684,8 @@ describe('apiRoutes', () => {
 
 describe('apiRoutes', () => {
   test('every fetch route stays browser-relative under the plugin namespace', () => {
-    for (const route of [ATTACHMENT_ROUTE, BACKFILL_ROUTE, BALANCE_ROUTE, COMMANDS_ROUTE, DETAIL_ROUTE, FLEET_ROUTE, SKILLS_ROUTE, VERSION_ROUTE]) {
+    for (const route of [ATTACHMENT_ROUTE, BACKFILL_ROUTE, BALANCE_ROUTE, COMMANDS_ROUTE, DETAIL_ROUTE, FLEET_ROUTE, SKILLS_ROUTE, VERSION_ROUTE])
       assert.match(route, /^api\/dsh-context\/\w+$/, route)
-    }
   })
 })
 })

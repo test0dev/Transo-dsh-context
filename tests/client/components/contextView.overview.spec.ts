@@ -26,7 +26,7 @@ function stepsTimeline(n: number) {
     requests: Array.from({ length: n }, (_, i) => ({
       seq: (i + 1) * 2,
       turn: Math.floor(i / 2) + 1,
-      step: (i % 2) + 1,
+      step: i % 2 + 1,
       time: T0 + i * 1000,
       system: 100, tools: 200, user: 10, inject: 0, assistant: 20, tool: 0,
       total: 330,
@@ -172,9 +172,8 @@ describe('ContextView — projection guards', () => {
       assertElementCount(m.container, '.lc-deferred-skeleton', 0)
       assert.ok(queryAll(m.container, '.lc-loading-lane').length >= 2, 'the event and file lanes reserve their rows')
       assert.ok(query(m.container, '.lc-cols-main').children.length >= 2)
-      for (const key of ['overview.title', 'stats.title', 'tokens.title', 'timing.title', 'timeline.title', 'browser.title', 'events.title', 'files.title'] as const) {
+      for (const key of ['overview.title', 'stats.title', 'tokens.title', 'timing.title', 'timeline.title', 'browser.title', 'events.title', 'files.title'] as const)
         assert.ok(text(m.container).includes(DICT_EN[key]), `the ${key} card keeps its frame`)
-      }
       await m.unmount()
     }
 
@@ -291,7 +290,7 @@ describe('contextView.agentNetwork', () => {
 
 function selfOnly() {
   const snapshot = { byId: { 'sv-self': { displayTitle: 'Main Agent', running: false, blank: false, updatedAt: 1 } } }
-  return { list: { getSnapshot: (): unknown => snapshot, subscribe: (): (() => void) => () => {} } }
+  return { list: { getSnapshot: (): unknown => snapshot, subscribe: (): () => void => () => {} } }
 }
 
 const TIMING = { wallMs: 387_000, ttftMs: 0, genMs: 0, calls: 0, toolsMs: 0, toolCalls: 0, tools: {} }
@@ -406,13 +405,13 @@ describe('ContextView — locale and settings', () => {
           { seq: 9, cat: 'tool', tokens: 30, tool: 'read', text: 'z', time: T0 + 8000 },
         ],
       })),
-      useChat: (sel =>
+      useChat: sel =>
         sel({
           legacy: { nodes: [
         { kind: 'tool', seq: 7, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/z.ts' }) } },
         { kind: 'tool', seq: 8, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/a.ts' }) } },
         { kind: 'tool', seq: 9, call: { name: 'read', argsRaw: JSON.stringify({ file_path: '/z.ts' }) } },
-      ] } })),
+      ] } }),
     }))
     assert.ok(buttonByText(m.container, DICT_EN['gran.turn']).className.includes('lc-gran-on'))
     assert.ok(buttonByText(m.container, DICT_EN['gran.delta']).className.includes('lc-gran-on'))
@@ -574,7 +573,7 @@ function mountBig(sessionId: string) {
   return mount(h(View, {
     sessionId,
     useProjection: projectionsFor(bigTimeline()),
-    useChat: (selector => selector({ legacy: { nodes: [] } })),
+    useChat: selector => selector({ legacy: { nodes: [] } }),
   }))
 }
 
@@ -631,7 +630,7 @@ describe('ContextView below-fold lazy mount', () => {
         events: [{ seq: 1, time: 1, kind: 'inject', tokens: 1 }],
         fileOps: [{ seq: 2, path: '/src/a.ts', kind: 'read', tool: 'read', err: false, added: 0, removed: 0 }],
       })),
-      useChat: (selector => selector({ legacy: { nodes: [] } })),
+      useChat: selector => selector({ legacy: { nodes: [] } }),
     }))
     try {
       assertElementCount(m.container, '.lc-loading-lane', 4, 'the four cards reserve their bodies')
@@ -655,7 +654,7 @@ describe('ContextView below-fold lazy mount', () => {
         useProjection: projectionsFor(timeline({
           fileOps: [{ seq: 2, path: '/src/a.ts', kind: 'read', tool: 'read', err: false, added: 0, removed: 0 }],
         })),
-        useChat: (selector => selector({ legacy: { nodes: [] } })),
+        useChat: selector => selector({ legacy: { nodes: [] } }),
       }))
       const pill = queryAll(second.container, '.lc-ledger-in-chips .lc-ledger-chip').find(el => text(el).startsWith(DICT_EN['files.kind.read']))
       assert.ok(pill !== undefined)

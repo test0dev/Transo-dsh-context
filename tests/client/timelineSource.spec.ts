@@ -487,9 +487,8 @@ describe('useTimelineSource', () => {
     const first = new Promise<ReturnType<typeof response>>(res => { resolve = res })
     const second = new Promise<ReturnType<typeof response>>(res => { resolveSecond = res })
     vi.stubGlobal('fetch', (input: unknown) => {
-      if (isWatchUrl(input)) {
+      if (isWatchUrl(input))
         return Promise.resolve({ ok: true, json: async () => ({ ok: true, value: null }) })
-      }
       calls++
       return calls === 1 ? first : second
     })
@@ -573,7 +572,7 @@ describe('useTimelineSource', () => {
     // oxlint-disable-next-line eslint/prefer-const -- assigned after the cold render; const cannot be reassigned later
     let pushed: unknown
     function PushProbe(): ReactElement {
-      return h(DetailProbe, { sessionId: 's1', useProjection: (key: string) => (key === 'contextTimeline' ? pushed : undefined) })
+      return h(DetailProbe, { sessionId: 's1', useProjection: (key: string) => key === 'contextTimeline' ? pushed : undefined })
     }
     const m = await mount(h(PushProbe, null))
     await until(() => probeRead(m.container, 'state') === 'ready', 'the cold read never landed')
@@ -815,7 +814,7 @@ describe('DetailStore — warm while a read is in flight', () => {
     let release!: (d: ContextTimelineDetail | null) => void
     const store = new DetailStore(() => {
       calls++
-      return new Promise<ContextTimelineDetail | null>((resolve) => { release = resolve })
+      return new Promise<ContextTimelineDetail | null>(resolve => { release = resolve })
     }, 300, true)
     store.warm(1)
     await until(() => calls === 1, 'the first warm read never started')

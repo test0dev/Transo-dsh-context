@@ -112,14 +112,12 @@ function searchFilesOf(meta: unknown): { path: string; hits: number }[] | null {
     for (const f of m.files) {
       if (f === null || typeof f !== 'object') continue
       const group = f as { path?: unknown; matches?: unknown }
-      if (typeof group.path === 'string' && group.path !== '' && Array.isArray(group.matches)) {
+      if (typeof group.path === 'string' && group.path !== '' && Array.isArray(group.matches))
         files.push({ path: group.path, hits: group.matches.length })
-      }
     }
   } else if (m.shape === 'paths' && Array.isArray(m.paths)) {
-    for (const p of m.paths) {
+    for (const p of m.paths)
       if (typeof p === 'string' && p !== '') files.push({ path: p, hits: 0 })
-    }
   }
   return files.length > 0 ? files : null
 }
@@ -152,10 +150,10 @@ export function opsOfCall(input: {
     added: 0,
     removed: 0,
     path: '',
-    ...(input.time !== undefined ? { time: input.time } : {}),
-    ...(input.gone !== undefined ? { gone: input.gone } : {}),
-    ...(input.parent !== undefined ? { parent: input.parent } : {}),
-    ...(input.program !== undefined ? { program: input.program } : {}),
+    ...input.time !== undefined ? { time: input.time } : {},
+    ...input.gone !== undefined ? { gone: input.gone } : {},
+    ...input.parent !== undefined ? { parent: input.parent } : {},
+    ...input.program !== undefined ? { program: input.program } : {},
   }
   if (kind === 'search') {
     const files = searchFilesOf(input.meta)
@@ -167,8 +165,8 @@ export function opsOfCall(input: {
         ? [{
           ...stamp,
           path: target,
-          ...(narrowed && detail !== undefined ? { detail } : {}),
-          ...(narrowed ? {} : { pattern: true as const }),
+          ...narrowed && detail !== undefined ? { detail } : {},
+          ...narrowed ? {} : { pattern: true as const },
         }]
         : []
       return [
@@ -176,8 +174,8 @@ export function opsOfCall(input: {
         ...files.map(f => ({
           ...stamp,
           path: f.path,
-          ...(detail !== undefined ? { detail } : {}),
-          ...(f.hits > 0 ? { hits: f.hits } : {}),
+          ...detail !== undefined ? { detail } : {},
+          ...f.hits > 0 ? { hits: f.hits } : {},
         })),
       ]
     }
@@ -194,8 +192,8 @@ export function opsOfCall(input: {
     path,
     added,
     removed,
-    ...(detail !== undefined ? { detail } : {}),
-    ...(read !== undefined ? { read } : {}),
-    ...(kind === 'search' && !narrowed ? { pattern: true as const } : {}),
+    ...detail !== undefined ? { detail } : {},
+    ...read !== undefined ? { read } : {},
+    ...kind === 'search' && !narrowed ? { pattern: true as const } : {},
   }]
 }

@@ -63,6 +63,7 @@ A DeepSeek Harness plugin for context insight, actions, and management.
 ### Temporary Files
 
 - Put all temp files and folders at `./.tmp`, naming with`YYYYMMDD-HHmm-...`.
+- Put prototypes, probes, draft reports etc. at `./.tmp/`.
 - Delete them immediately after use.
 
 ### File Size
@@ -82,6 +83,7 @@ Complete ALL of these before ANY commit(except only version code changes):
   - Load and run the [code-review](https://github.com/mattpocock/skills/blob/main/skills/engineering/code-review/SKILL.md) skill on all changes.
   - Subagent prompts
     - Replace "Under 400 words" with "Under 1500 words".
+    - Also consider `docs/host-client-principles.md`.
     - Give background to skip re-collection: intent, untouched related files with line numbers, dsh facts and evidence.
     - Skip typecheck, lint, and coverage; the main agent covers them.
   - Wait for all subagents before changing code.
@@ -124,6 +126,7 @@ Complete ALL of these before ANY commit(except only version code changes):
   - Run `pnpm run build` after code changes to emit the full release artifacts.
   - A running `pnpm run watch` rebuilds `lib/` itself.
 - Lint uses Bun 1.5.0+ (`bun lint` / `bun lint --fix`), provisioned by pnpm from `devEngines.runtime`.
+- jsDelivr cache: after pushing a change to any jsDelivr-served file (README images, `data/recoms.json`, etc), purge it with `pnpm jsdelivr:purge <path>...` (e.g. `pnpm jsdelivr:purge data/recoms.json`).
 - Watch
   - `pnpm run watch` hot-reloads the local plugin in dsh during browser development.
   - It kills stale watch instances before starting.

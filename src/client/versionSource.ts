@@ -31,10 +31,10 @@ function versionOf(value: unknown): VersionRead | null {
     failed: data.failed,
     checkedAt: data.checkedAt,
     current,
-    ...(typeof data.updateAvailable === 'boolean'
+    ...typeof data.updateAvailable === 'boolean'
       ? { updateAvailable: data.updateAvailable }
-      : { updateAvailable: latest !== undefined && current !== null ? isNewerRelease(latest, current) : null }),
-    ...(latest === undefined ? {} : { latest }),
+      : { updateAvailable: latest !== undefined && current !== null ? isNewerRelease(latest, current) : null },
+    ...latest === undefined ? {} : { latest },
   }
 }
 
@@ -49,7 +49,7 @@ export async function readVersion(): Promise<VersionRead | null> {
   if (cached !== null && Date.now() - cached.at < ttlOf(cached.read)) return cached.read
   if (inflight !== null) return inflight
   inflight = postRoute(VERSION_ROUTE, {}, versionOf, { label: 'version' })
-    .then((read) => {
+    .then(read => {
       cached = { at: Date.now(), read }
       return read
     }, () => {
@@ -73,13 +73,12 @@ export function useNewerVersion(): string | null {
     let timer: ReturnType<typeof setTimeout> | null = null
     let attempts = 0
     const read = (): void => {
-      void readVersion().then((entry) => {
+      void readVersion().then(entry => {
         if (!on) return
         if (entry?.ready === true && entry.latest !== undefined) {
           if (entry.updateAvailable === true
-            || (entry.updateAvailable === null && isNewerRelease(entry.latest, PLUGIN_VERSION))) {
+            || entry.updateAvailable === null && isNewerRelease(entry.latest, PLUGIN_VERSION))
             setLatest(entry.latest)
-          }
           return
         }
         attempts++

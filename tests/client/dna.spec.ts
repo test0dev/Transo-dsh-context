@@ -222,9 +222,8 @@ describe('dnaDeltaMaximaOf', () => {
       ['unsorted nodes fallback', timeline({ nodes: [nodeOf(3, 20), nodeOf(1, 50), nodeOf(2, 70)] }), null, [reqAt(1), reqAt(2), reqAt(5)]],
       ['non-monotonic requests fallback', timeline({ nodes: [nodeOf(1, 50), nodeOf(2, 70)] }), null, [reqAt(3), reqAt(2), reqAt(1)]],
     ]
-    for (const [label, data, headers, requests] of scenarios) {
+    for (const [label, data, headers, requests] of scenarios)
       assert.deepEqual(dnaDeltaMaximaOf(data, headers, requests), reference(data, headers, requests), label)
-    }
   })
 
   test('a negative node token falls back to the exact band fold instead of the surface fast path', () => {
@@ -274,7 +273,7 @@ describe('dnaDeltaMaximaOf randomized parity', () => {
   test('the fast path and the fallback agree across 300 randomized scenarios', () => {
     let seed = 0x2f6e2b1
     const rand = (n: number): number => {
-      seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) >>> 0
+      seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) >>> 0
       return seed % n
     }
     for (let scenario = 0; scenario < 300; scenario++) {
@@ -286,13 +285,11 @@ describe('dnaDeltaMaximaOf randomized parity', () => {
       }))
       if (rand(4) === 0) nodes.reverse()
       const archive: SurfaceNode[] = []
-      if (rand(3) === 0 && nodes.length > 1) {
+      if (rand(3) === 0 && nodes.length > 1)
         archive.push({ ...nodes[0], gone: nodes[nodes.length - 1].seq })
-      }
       const systems: SystemPromptNode[] = []
-      if (rand(2) === 0) {
+      if (rand(2) === 0)
         for (let i = 0; i < 1 + rand(3); i++) systems.push({ seq: 1 + rand(10), time: i, tokens: rand(4) === 0 ? 0 : 20 + rand(200) })
-      }
       const headers: ContextHeaders = { headers: [] }
       if (rand(3) !== 0) {
         for (let i = 0; i < 1 + rand(3); i++) {
@@ -317,7 +314,7 @@ describe('dnaDeltaMaximaOf randomized parity', () => {
         nodes,
         droppedNodes: archive.length > 0 ? 1 : 0,
         archive,
-        ...(systems.length > 0 ? { systems } : {}),
+        ...systems.length > 0 ? { systems } : {},
       }
       let up = 0
       let down = 0

@@ -14,9 +14,8 @@ const originalRect = Reflect.get(HTMLElement.prototype, 'getBoundingClientRect')
 
 beforeAll(() => {
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-    if (this.classList.contains('lc-chart')) {
+    if (this.classList.contains('lc-chart'))
       return { top: 0, left: 0, right: chartWidth, bottom: 148, width: chartWidth, height: 148, x: 0, y: 0, toJSON: () => null }
-    }
     return originalRect.call(this)
   }
 })
@@ -58,10 +57,10 @@ describe('TimelineOverview milestone bands', () => {
     const spies = { pick: [] as number[], select: [] as (number | null)[], hover: [] as (number | null)[], cat: [] as string[] }
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onPickMilestone: (seq) => { spies.pick.push(seq) },
-      onSelect: (seq) => { spies.select.push(seq) },
-      onHover: (seq) => { spies.hover.push(seq) },
-      onPickCat: (cat) => { spies.cat.push(cat) },
+      onPickMilestone: seq => { spies.pick.push(seq) },
+      onSelect: seq => { spies.select.push(seq) },
+      onHover: seq => { spies.hover.push(seq) },
+      onPickCat: cat => { spies.cat.push(cat) },
     })))
     const masts = queryAll(m.container, '.lc-ms')
     assert.equal(masts.length, 4)
@@ -115,7 +114,7 @@ describe('TimelineOverview milestone bands', () => {
     const picks: number[] = []
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onPickMilestone: (seq) => { picks.push(seq) },
+      onPickMilestone: seq => { picks.push(seq) },
     })))
     assertElementCount(m.container, '.lc-ms', 1)
     const mast = query(m.container, '.lc-ms')
@@ -123,7 +122,7 @@ describe('TimelineOverview milestone bands', () => {
     assertElementText(mast, '.lc-ms-flag[data-kind="compaction"] .lc-ms-count', '2')
     assertElementCount(mast, '.lc-ms-count', 1, 'each flag carries its own badge')
     assert.equal(mast.getAttribute('data-target-idx'), '1')
-    near(mast.style.left, (400 * (0.5 + 1.5 + 2.5 + 3.5) / 4) / 39)
+    near(mast.style.left, 400 * (0.5 + 1.5 + 2.5 + 3.5) / 4 / 39)
 
     await hover(query(mast, '.lc-ms-head'))
     assert.deepEqual(tipRows(m.container), [kit.t('tip.step', { t: 1, s: 1, n: 5 }), kit.t('timeline.ms.cluster'), `Compacted ×2 · −${kit.fmt(150)}`, 'Pruned', `${kit.t('timeline.ms.spawn')} · worker`, kit.t('timeline.ms.open')])
@@ -144,7 +143,7 @@ describe('TimelineOverview milestone bands', () => {
     const picks: number[] = []
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onPickMilestone: (seq) => { picks.push(seq) },
+      onPickMilestone: seq => { picks.push(seq) },
     })))
     const masts = queryAll(m.container, '.lc-ms')
     assert.equal(masts.length, 2)
@@ -190,7 +189,7 @@ describe('TimelineOverview milestone bands', () => {
     const hovered: (number | null)[] = []
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onHover: (seq) => { hovered.push(seq) },
+      onHover: seq => { hovered.push(seq) },
     })))
     await hover(headOf(m.container, 1))
     assertElementCount(m.container, '.lc-chart-tip', 1)
@@ -210,7 +209,7 @@ describe('TimelineOverview milestone bands', () => {
     const selected: (number | null)[] = []
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onSelect: (seq) => { selected.push(seq) },
+      onSelect: seq => { selected.push(seq) },
     })))
     await hover(headOf(m.container, 1))
     assert.ok(tipRows(m.container).includes(kit.t('timeline.ms.open')))
@@ -230,7 +229,7 @@ describe('TimelineOverview milestone bands', () => {
     const selected: (number | null)[] = []
     const m = await mount(h(TimelineOverview, propsOf(reqs, {
       events,
-      onSelect: (seq) => { selected.push(seq) },
+      onSelect: seq => { selected.push(seq) },
     })))
     await click(headOf(m.container, 1))
     assert.deepEqual(selected, [2])

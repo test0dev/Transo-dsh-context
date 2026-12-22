@@ -65,7 +65,7 @@ export function makeHeatmap(kit: ViewKit): (props: HeatmapProps) => ReactElement
     for (const column of columns) {
       for (const cell of column) {
         const entry = byKey[cell.key]
-        if (entry === undefined || (entry.tokens <= 0 && entry.sessions <= 0)) continue
+        if (entry === undefined || entry.tokens <= 0 && entry.sessions <= 0) continue
         cell.entry = entry
         any = true
         if (entry.sessions > maxSessions) maxSessions = entry.sessions
@@ -74,7 +74,7 @@ export function makeHeatmap(kit: ViewKit): (props: HeatmapProps) => ReactElement
     }
     if (!any && props.pending !== true) return <div className="lc-empty">{t('ov.heat.empty')}</div>
     const max = metric === 'sessions' ? maxSessions : maxTokens
-    const metricValueOf = (entry: DayTotals): number => (metric === 'sessions' ? entry.sessions : entry.tokens)
+    const metricValueOf = (entry: DayTotals): number => metric === 'sessions' ? entry.sessions : entry.tokens
     const weekdayLabels: Record<number, string> = { 1: t('ov.heat.wd.1'), 3: t('ov.heat.wd.3'), 5: t('ov.heat.wd.5') }
     return (
       <div className="lc-heat-wrap">
@@ -90,12 +90,11 @@ export function makeHeatmap(kit: ViewKit): (props: HeatmapProps) => ReactElement
               return (
                 <div key={wi} className="lc-heat-col">
                   {opens && <span className="lc-heat-mon" aria-hidden="true">{t(`ov.heat.mon.${column[6].key.slice(5, 7)}`)}</span>}
-                  {column.map((cell) => {
+                  {column.map(cell => {
                     if (cell.future) return <span key={cell.key} className="lc-heat-cell lc-heat-future" aria-hidden="true" />
                     const level = cell.entry === undefined ? 0 : levelOf(metricValueOf(cell.entry), max)
-                    if (cell.entry === undefined) {
+                    if (cell.entry === undefined)
                       return <span key={cell.key} className="lc-heat-cell lc-heat-0" data-lc-tip={cell.key} />
-                    }
                     const picked = props.selected === cell.key
                     const label = `${cell.key}\n${t('ov.heat.sessions', { n: cell.entry.sessions })}\n${t('ov.heat.tokens', { n: fmt(cell.entry.tokens) })}`
                     return (

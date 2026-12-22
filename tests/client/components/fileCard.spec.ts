@@ -399,7 +399,7 @@ describe('FileCard — expansion and locate', () => {
     assertElementCount(m.container, '.lc-fa-ops', 0)
     await m.unmount()
 
-    const stamped = await mount(h(FileCard, { activity: richActivity(), stampOf: seq => (seq === 7 ? { turn: 2, step: 1 } : seq === 3 ? { turn: 3, step: 4 } : null) }))
+    const stamped = await mount(h(FileCard, { activity: richActivity(), stampOf: seq => seq === 7 ? { turn: 2, step: 1 } : seq === 3 ? { turn: 3, step: 4 } : null }))
     await click(rowByTitle(stamped.container, '/src/a.ts'))
     const stampedOps = queryAll(stamped.container, '.lc-fa-op')
     for (const op of stampedOps) assert.equal(op.lastElementChild, query(op, '.lc-fa-op-meta'), 'values and stamp ride the right edge')
@@ -780,9 +780,8 @@ const props = { activity: activityOf(60), state: 'ready' as const, onRetry: unde
 
 async function measureRows(height = MEASURED): Promise<void> {
   const observer = ControlledResizeObserver.rowObserver(target => target.classList.contains('lc-fa-slot'))
-  for (const target of [...observer.targets]) {
+  for (const target of [...observer.targets])
     await act(async () => { observer.settle(height, target) })
-  }
 }
 
 function activeRowTitle(): string | null {
@@ -920,7 +919,7 @@ describe('FileCard row windowing', () => {
     ControlledResizeObserver.reset()
     const previewed: string[] = []
     try {
-      const m = await mount(h(FileCard, { ...props, onPreview: (e) => { previewed.push(e.path); return true } }))
+      const m = await mount(h(FileCard, { ...props, onPreview: e => { previewed.push(e.path); return true } }))
       await measureRows()
       const roving = queryAll(m.container, '.lc-fa-toggle').filter(toggle => toggle.tabIndex === 0)
       assert.equal(roving.length, 1, 'one tab stop for the row enumeration')

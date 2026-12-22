@@ -86,11 +86,11 @@ async function imageAliasOf(store: AttachmentStoreFace | undefined, ref: Attachm
   try {
     objectPath = store.imageHostPath({
       attachmentId: ref.attachmentId,
-      ...(ref.mediaType !== undefined ? { mediaType: ref.mediaType } : {}),
-      ...(ref.bytes !== undefined ? { bytes: ref.bytes } : {}),
-      ...(ref.width !== undefined ? { width: ref.width } : {}),
-      ...(ref.height !== undefined ? { height: ref.height } : {}),
-      ...(ref.name !== undefined ? { name: ref.name } : {}),
+      ...ref.mediaType !== undefined ? { mediaType: ref.mediaType } : {},
+      ...ref.bytes !== undefined ? { bytes: ref.bytes } : {},
+      ...ref.width !== undefined ? { width: ref.width } : {},
+      ...ref.height !== undefined ? { height: ref.height } : {},
+      ...ref.name !== undefined ? { name: ref.name } : {},
     })
   } catch {
     return null
@@ -214,12 +214,10 @@ export function watchAttachmentChannel(
       const body = asRecord(read.body)
       const sessionId = body?.sessionId
       const attachmentId = body?.attachmentId
-      if (typeof sessionId !== 'string' || sessionId === '') {
+      if (typeof sessionId !== 'string' || sessionId === '')
         return failure('dsh-context/bad-request', 'missing sessionId')
-      }
-      if (typeof attachmentId !== 'string' || attachmentId === '') {
+      if (typeof attachmentId !== 'string' || attachmentId === '')
         return failure('dsh-context/bad-request', 'missing attachmentId')
-      }
       try {
         const observe = observeOf(ctx)
         if (observe === undefined) return reply({ ok: true, value: null })

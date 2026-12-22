@@ -59,7 +59,7 @@ export function usePanelBrief(sessionId: string, headSeq: number | null, wantedS
           setLoading(false)
           return
         }
-        if (attempt < RETRIES) await new Promise<void>((resolve) => { setTimeout(resolve, RETRY_MS) })
+        if (attempt < RETRIES) await new Promise<void>(resolve => { setTimeout(resolve, RETRY_MS) })
       }
       loadedKey.current = key
       setState({ sessionId, rows: [] })
@@ -82,9 +82,9 @@ function briefInputLine(
 ): TipBriefLine | null {
   const summary = callSummaryOf(conv, workspace)
   const tag = node.tag ?? (node.form === undefined ? undefined : formLabelOf(t, node.form))
-  const text = node.cat === 'tool' ? (summary ?? node.text ?? '') : (node.text ?? summary ?? '')
+  const text = node.cat === 'tool' ? summary ?? node.text ?? '' : node.text ?? summary ?? ''
   if ((tag === undefined || tag === '') && text === '') return null
-  return { color: CAT_COLOR[node.cat], ...(tag === undefined || tag === '' ? {} : { tag }), text }
+  return { color: CAT_COLOR[node.cat], ...tag === undefined || tag === '' ? {} : { tag }, text }
 }
 
 function clipPreview(text: string): string {
@@ -110,15 +110,13 @@ export function briefTipRowsOf(
 ): TipBriefLine[] {
   const lines: TipBriefLine[] = []
   const opener = row.opener
-  if (opener !== undefined && opener.text !== undefined && opener.text !== '') {
+  if (opener !== undefined && opener.text !== undefined && opener.text !== '')
     lines.push({ color: CAT_COLOR.user, tag: t('brief.turn'), text: opener.text })
-  }
   const inputs = row.inputs
     .map(node => briefInputLine(node, convOf(node.seq), t, workspace))
     .filter((line): line is TipBriefLine => line !== null)
-  if (row.hiddenInputs !== undefined && inputs.length > 0) {
+  if (row.hiddenInputs !== undefined && inputs.length > 0)
     inputs[inputs.length - 1] = { ...inputs[inputs.length - 1], more: t('brief.more', { n: row.hiddenInputs }) }
-  }
   lines.push(...inputs)
   const response = row.response
   if (response !== undefined) {

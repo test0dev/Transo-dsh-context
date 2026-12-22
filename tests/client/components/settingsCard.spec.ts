@@ -392,7 +392,7 @@ async function open(over: Partial<DateRangeProps> = {}): Promise<Harness> {
   let props: DateRangeProps = {
     value: null,
     picked: false,
-    onChange: (range) => { changes.push(range) },
+    onChange: range => { changes.push(range) },
     today: TODAY,
     locale: 'en',
     ...over,
@@ -699,8 +699,8 @@ function Field(props: {
     className: 'lc-fa-search',
     placeholder: 'Filter…',
     clearLabel: 'Clear input',
-    ...(props.type !== undefined ? { type: props.type } : {}),
-    ...(props.onKeyDown !== undefined ? { onKeyDown: props.onKeyDown } : {}),
+    ...props.type !== undefined ? { type: props.type } : {},
+    ...props.onKeyDown !== undefined ? { onKeyDown: props.onKeyDown } : {},
   })
 }
 

@@ -450,7 +450,7 @@ describe('continuous system prompt document', () => {
     let release: ((value: HeaderEpochContent) => void) | undefined
     const fetchHeader = (seq: number): Promise<HeaderEpochContent | null> => seq === 7
       ? Promise.resolve(header('Current UNIQUE guidance'))
-      : new Promise((resolve) => { release = resolve })
+      : new Promise(resolve => { release = resolve })
     const render = () => h(Browser, props({ data: data(systems), fetchHeader }))
     const m = await mount(render())
     try {
@@ -544,9 +544,8 @@ describe('continuous system prompt document', () => {
       await until(() => queryAll(m.container, 'mark.lc-find-mark').length === 1, 'code match marked')
       await act(async () => {
         for (const observer of observers) {
-          for (const target of observer.targets) {
+          for (const target of observer.targets)
             observer.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], observer as unknown as IntersectionObserver)
-          }
         }
       })
       await until(() => queryAll(m.container, '.shiki').length === 1, 'the code block highlighted')
@@ -676,7 +675,7 @@ describe('continuous system prompt document', () => {
     let resolveWrite: (() => void) | undefined
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { writeText: () => new Promise<void>((resolve) => { resolveWrite = resolve }) },
+      value: { writeText: () => new Promise<void>(resolve => { resolveWrite = resolve }) },
     })
     const m = await mountPrompt()
     await click(query(m.container, '.lc-sys-document .lc-rich-copy'))

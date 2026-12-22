@@ -43,8 +43,8 @@ export function pulseTimelineItemsOf(
   rows: readonly CommsRow[],
   delegations: readonly FleetDelegationRow[],
 ): PulseTimelineItem[] {
-  return pulseItemsOf(rows, delegations).sort((a, b) => (a.time - b.time)
-    || ((a.kind === 'delegation' ? 0 : 1) - (b.kind === 'delegation' ? 0 : 1))
+  return pulseItemsOf(rows, delegations).sort((a, b) => a.time - b.time
+    || (a.kind === 'delegation' ? 0 : 1) - (b.kind === 'delegation' ? 0 : 1)
     || a.key.localeCompare(b.key))
 }
 
@@ -52,7 +52,7 @@ export function pulseEventItemsOf(
   rows: readonly CommsRow[],
   delegations: readonly FleetDelegationRow[],
 ): PulseTimelineItem[] {
-  return pulseItemsOf(rows, delegations).sort((a, b) => (b.time - a.time) || (a.key < b.key ? -1 : 1))
+  return pulseItemsOf(rows, delegations).sort((a, b) => b.time - a.time || (a.key < b.key ? -1 : 1))
 }
 
 export function pulseEventRowsOf(items: readonly PulseTimelineItem[]): CommsRow[] {
@@ -179,9 +179,8 @@ export function pulseLaneVisibility(
     }
     return { visible: lanes.filter(lane => matched.has(lane.agent.id) || linked.has(lane.agent.id)).map(lane => lane.agent.id), matched }
   }
-  if (related !== null) {
+  if (related !== null)
     return { visible: lanes.filter(lane => related.has(lane.agent.id)).map(lane => lane.agent.id), matched: new Set() }
-  }
   if (showQuiet || lanes.length <= 8) return { visible: lanes.map(lane => lane.agent.id), matched: new Set() }
   const communicating = new Set<string>()
   for (const row of rows) {
@@ -266,7 +265,7 @@ function agentStateOf(node: AgentNode | undefined): PulseWorkAgentState | undefi
 
 export function pulseWorkItemsOf(forest: AgentForest | null, team: FleetTeam | null): PulseWorkItem[] {
   const nodeOf = new Map((forest?.nodes ?? []).map(node => [node.id, node]))
-  const teamRows: PulseWorkItem[] = (team?.tasks ?? []).map((task) => {
+  const teamRows: PulseWorkItem[] = (team?.tasks ?? []).map(task => {
     const ownerId = taskOwnerIdOf(team, task)
     const ownerNode = ownerId !== undefined ? nodeOf.get(ownerId) : undefined
     const ownerState = agentStateOf(ownerNode)
@@ -278,18 +277,18 @@ export function pulseWorkItemsOf(forest: AgentForest | null, team: FleetTeam | n
       kind: 'team',
       subject: task.subject,
       status: task.status,
-      ...(ownerId !== undefined ? { ownerId } : {}),
-      ...(ownerName !== undefined ? { ownerName } : {}),
-      ...(ownerState !== undefined ? { ownerState } : {}),
-      ...(ownerModel !== undefined ? { ownerModel } : {}),
-      ...(task.description !== '' ? { description: task.description } : {}),
+      ...ownerId !== undefined ? { ownerId } : {},
+      ...ownerName !== undefined ? { ownerName } : {},
+      ...ownerState !== undefined ? { ownerState } : {},
+      ...ownerModel !== undefined ? { ownerModel } : {},
+      ...task.description !== '' ? { description: task.description } : {},
       blockedBy: task.blockedBy,
       writeScopes: task.writeScopes,
       warnings: task.warnings,
       ready: task.ready,
     }
   })
-  const agentRows: PulseWorkItem[] = familyOthersOf(forest, team).map((node) => {
+  const agentRows: PulseWorkItem[] = familyOthersOf(forest, team).map(node => {
     const ownerState = agentStateOf(node)
     const ownerModel = modelLabelOf(node.model, node.reasoningEffort)
     return {
@@ -301,7 +300,7 @@ export function pulseWorkItemsOf(forest: AgentForest | null, team: FleetTeam | n
       ownerId: node.id,
       ownerName: node.label,
       ownerState,
-      ...(ownerModel !== undefined ? { ownerModel } : {}),
+      ...ownerModel !== undefined ? { ownerModel } : {},
       blockedBy: [],
       writeScopes: [],
       warnings: [],
@@ -326,8 +325,8 @@ export function pulseWorkGroupsOf(items: readonly PulseWorkItem[]): PulseWorkGro
       : item.ownerName !== undefined ? `name:${item.ownerName}` : 'unowned'
     const group = groups.get(key) ?? {
       key,
-      ...(item.ownerId !== undefined ? { ownerId: item.ownerId } : {}),
-      ...(item.ownerName !== undefined ? { ownerName: item.ownerName } : {}),
+      ...item.ownerId !== undefined ? { ownerId: item.ownerId } : {},
+      ...item.ownerName !== undefined ? { ownerName: item.ownerName } : {},
       items: [],
     }
     group.items.push(item)
@@ -351,12 +350,12 @@ export function pulseWorkPhaseOf(item: PulseWorkItem): PulseWorkPhase {
 export function pulseDependencyChainOf(items: readonly PulseWorkItem[], taskId: string): Set<string> {
   const blockers = new Map(items.filter(item => item.kind === 'team').map(item => [item.id, item.blockedBy]))
   const chain = new Set<string>()
-  const queue = [...(blockers.get(taskId) ?? [])]
+  const queue = [...blockers.get(taskId) ?? []]
   for (let index = 0; index < queue.length; index++) {
     const id = queue[index]
     if (chain.has(id)) continue
     chain.add(id)
-    queue.push(...(blockers.get(id) ?? []))
+    queue.push(...blockers.get(id) ?? [])
   }
   return chain
 }

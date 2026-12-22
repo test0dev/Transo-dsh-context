@@ -73,11 +73,11 @@ export function makeRequestDetail(
     if (n.cat === 'assistant') {
       const names = n.calls !== undefined && n.calls.length > 0 ? n.calls : callNamesOf(conv)
       const own = n.text !== undefined && n.text !== '' ? n.text : blockSummaryOf(conv, workspace) ?? ''
-      return { tag: names.length > 0 ? names.join(' › ') : null, text: own !== '' ? own : (names.length > 0 ? '' : t('node.empty')) }
+      return { tag: names.length > 0 ? names.join(' › ') : null, text: own !== '' ? own : names.length > 0 ? '' : t('node.empty') }
     }
     if (n.cat === 'inject') {
       const text = n.text !== undefined && n.text !== ''
-        ? (n.form === 'snapshot' ? t('node.snapshot') + n.text : n.text)
+        ? n.form === 'snapshot' ? t('node.snapshot') + n.text : n.text
         : ''
       return { tag: formLabelOf(t, n.form), text }
     }
@@ -86,7 +86,7 @@ export function makeRequestDetail(
   }
 
   function factTitle(tag: string | null, text: string): string {
-    return tag !== null ? (text !== '' ? `${tag} · ${text}` : tag) : text
+    return tag !== null ? text !== '' ? `${tag} · ${text}` : tag : text
   }
 
   function BriefSection(props: {
@@ -166,9 +166,8 @@ export function makeRequestDetail(
     const prev = props.prev ?? null
     const deltas = CATS.map(c => delta ? (req[c.key] || 0) - (prev !== null ? prev[c.key] || 0 : 0) : 0)
     let net = 0
-    if (delta) {
+    if (delta)
       for (const d of deltas) net += d
-    }
     const parts = delta
       ? CATS.map((c, i) => ({ key: c.key, color: c.color, value: Math.abs(deltas[i]) }))
       : partsOf(req)

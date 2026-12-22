@@ -110,9 +110,8 @@ describe('mapOf grouping', () => {
       ],
     }), kit.t, kit.catLabel)
     assert.deepEqual(cats.map(c => c.cat), ['system', 'tools', 'user', 'assistant', 'tool'])
-    for (const c of cats) {
+    for (const c of cats)
       assert.equal(c.tokens, c.blocks.reduce((acc, b) => acc + b.tokens, 0))
-    }
   })
 
   test('a category past the fold cap keeps its top blocks and folds the tail into one “more” block; exactly at the cap no fold happens', () => {
@@ -353,7 +352,7 @@ describe('the version route', () => {
   test('a not-ready reply retries after 30s and paints once the host turns ready', async () => {
     vi.useFakeTimers()
     const module = await fresh('1.0.0')
-    const { calls } = stubVersion(call => (call === 0 ? versionBody({ ready: false, failed: true }) : versionBody()))
+    const { calls } = stubVersion(call => call === 0 ? versionBody({ ready: false, failed: true }) : versionBody())
     const p = await probe(module)
     assert.equal(p.settled(), '')
     assert.equal(calls.length, 1)
@@ -382,7 +381,7 @@ describe('the version route', () => {
     for (const bad of replies) {
       vi.useFakeTimers()
       const module = await fresh('1.0.0')
-      const { calls } = stubVersion(call => (call === 0 ? bad : versionBody()))
+      const { calls } = stubVersion(call => call === 0 ? bad : versionBody())
       const p = await probe(module)
       assert.equal(p.settled(), '', `malformed reply ${JSON.stringify(bad)} paints nothing`)
       assert.equal(calls.length, 1)
@@ -396,9 +395,9 @@ describe('the version route', () => {
   test('a ready reply without usable current/latest fields paints nothing', async () => {
     vi.useFakeTimers()
     const module = await fresh('1.0.0')
-    const { calls } = stubVersion(call => (call === 0
+    const { calls } = stubVersion(call => call === 0
       ? { ready: true, failed: false, checkedAt: 1, current: 42, latest: '' }
-      : versionBody()))
+      : versionBody())
     const p = await probe(module)
     assert.equal(p.settled(), '', 'a ready reply without a latest version cannot paint')
     assert.equal(calls.length, 1)
@@ -435,7 +434,7 @@ describe('the version route', () => {
     let release: (res: Envelope) => void = () => {}
     vi.stubGlobal('fetch', (_input: unknown, init: { body: string; method?: string }) => {
       calls.push({ body: JSON.parse(init.body) as unknown, method: init.method })
-      return new Promise<Envelope>((resolve) => { release = resolve })
+      return new Promise<Envelope>(resolve => { release = resolve })
     })
     const a = await probe(module)
     const b = await probe(module)
@@ -488,7 +487,7 @@ describe('the version route', () => {
     let release: (res: Envelope) => void = () => {}
     vi.stubGlobal('fetch', (_input: unknown, init: { body: string }) => {
       pendingCalls.push(JSON.parse(init.body))
-      return new Promise<Envelope>((resolve) => { release = resolve })
+      return new Promise<Envelope>(resolve => { release = resolve })
     })
     const late = await probe(module)
     await late.unmount()
@@ -514,7 +513,7 @@ describe('the version route', () => {
   test('resetVersionSource clears an in-flight read so a later mount refetches', async () => {
     const module = await fresh('1.0.0')
     const releases: ((res: Envelope) => void)[] = []
-    vi.stubGlobal('fetch', () => new Promise<Envelope>((resolve) => { releases.push(resolve) }))
+    vi.stubGlobal('fetch', () => new Promise<Envelope>(resolve => { releases.push(resolve) }))
     const first = await probe(module)
     assert.equal(releases.length, 1)
     module.resetVersionSource()

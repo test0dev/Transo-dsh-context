@@ -16,10 +16,10 @@ function toolNode(seq: number, tool: string | undefined, start: number | undefin
     seq,
     cat: 'tool',
     tokens: 1,
-    ...(tool === undefined ? {} : { tool }),
-    ...(start === undefined ? {} : { start }),
-    ...(end === undefined ? {} : { time: end }),
-    ...(err ? { err: true } : {}),
+    ...tool === undefined ? {} : { tool },
+    ...start === undefined ? {} : { start },
+    ...end === undefined ? {} : { time: end },
+    ...err ? { err: true } : {},
   }
 }
 

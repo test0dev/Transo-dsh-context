@@ -103,9 +103,8 @@ function inGroup(row: HostRow, group: string | null): boolean {
 function hasTally(row: HostRow, pick: OverviewPick, admit: (key: string) => boolean): boolean {
   const days = row.activity?.days
   if (days === undefined) return false
-  for (const key of Object.keys(days)) {
+  for (const key of Object.keys(days))
     if (admit(key) && days[key][pick.field]?.[pick.name] !== undefined) return true
-  }
   return false
 }
 
@@ -128,7 +127,7 @@ export function matches(row: HostRow, filters: Filters): boolean {
   if (!inScope) return false
   if (filters.day !== null) {
     const entry = row.activity?.days[filters.day]
-    if (entry === undefined || (entry.tokens <= 0 && entry.requests <= 0)) return false
+    if (entry === undefined || entry.tokens <= 0 && entry.requests <= 0) return false
   }
   if (filters.query !== '') {
     const inTitle = row.session.title.toLowerCase().includes(filters.query)
@@ -163,7 +162,7 @@ function cacheHitOf(totals: UsageTotals | null): string | null {
   if (totals === null) return null
   const billed = totals.input + totals.cacheRead + totals.cacheWrite
   if (!(billed > 0)) return null
-  const scaled = Math.trunc((totals.cacheRead / billed) * 100 * 100 + 1e-9)
+  const scaled = Math.trunc(totals.cacheRead / billed * 100 * 100 + 1e-9)
   return `${Math.floor(scaled / 100)}.${String(scaled % 100).padStart(2, '0')}`
 }
 
@@ -325,18 +324,17 @@ export function daysOf(allRows: readonly HostRow[], cost: CostSource): OverviewD
     }
   }
   return [...totals]
-    .sort(([left], [right]) => (left < right ? -1 : 1))
+    .sort(([left], [right]) => left < right ? -1 : 1)
     .map(([key, day]) => ({ key, tokens: day.tokens, sessions: day.sessions, costUsd: cost.usd(day.cost) }))
 }
 
 export function sortOf(rows: readonly HostRow[], sort: OverviewSort): HostRow[] {
   const copy = [...rows]
   if (sort === 'tokens') copy.sort((left, right) => right.totals.tokens - left.totals.tokens)
-  else if (sort === 'context') {
+  else if (sort === 'context')
     copy.sort((left, right) => (right.session.timeline?.total ?? -1) - (left.session.timeline?.total ?? -1))
-  } else {
+  else
     copy.sort((left, right) => right.session.updatedAt - left.session.updatedAt)
-  }
   return copy
 }
 
@@ -406,9 +404,8 @@ export function projectStatsOf(rows: readonly HostRow[]): OverviewProjectStat[] 
     const days = row.activity?.days
     let tokens = 0
     if (days !== undefined) {
-      for (const day of Object.keys(days)) {
+      for (const day of Object.keys(days))
         tokens += days[day].tokens
-      }
     }
     const prev = stats.get(key)
     if (prev === undefined) stats.set(key, { key, tokens, sessions: 1 })
@@ -417,7 +414,7 @@ export function projectStatsOf(rows: readonly HostRow[]): OverviewProjectStat[] 
       prev.sessions += 1
     }
   }
-  return [...stats.values()].filter(stat => stat.tokens > 0).sort((left, right) => (right.tokens - left.tokens)
+  return [...stats.values()].filter(stat => stat.tokens > 0).sort((left, right) => right.tokens - left.tokens
     || left.key.localeCompare(right.key))
 }
 
@@ -443,7 +440,7 @@ export function tallyStatsOf(rows: readonly HostRow[], field: OverviewTallyField
       }
     }
   }
-  return [...stats.values()].sort((left, right) => (right.n - left.n)
-    || (right.last - left.last)
+  return [...stats.values()].sort((left, right) => right.n - left.n
+    || right.last - left.last
     || (left.name < right.name ? -1 : 1))
 }

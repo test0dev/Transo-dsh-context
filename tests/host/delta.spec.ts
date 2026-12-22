@@ -17,12 +17,10 @@ function archiveState(count: number, options: { rev?: boolean; systems?: boolean
   const state = createTimelineState()
   if (options.rev !== false) state.detailRev = 7
   if (options.systems === true) state.systems = [{ seq: 0, time: 0, tokens: 5 }]
-  for (let seq = 1; seq <= count; seq++) {
+  for (let seq = 1; seq <= count; seq++)
     state.archived.push({ seq, time: seq, cat: 'assistant', tokens: 10, gone: 1001 })
-  }
-  for (let seq = count + 1; seq <= 1000; seq++) {
+  for (let seq = count + 1; seq <= 1000; seq++)
     state.surface.push({ seq, time: seq, cat: 'user', tokens: 10 })
-  }
   return state
 }
 
@@ -37,7 +35,7 @@ function liveFake(options: LiveOptions = {}): ReturnType<typeof fakeCtx> {
   const gate: DetailChannelGate = {
     live: true,
     retain() {},
-    stateOf: () => ('gateState' in options ? options.gateState : { headers: [] }),
+    stateOf: () => 'gateState' in options ? options.gateState : { headers: [] },
   }
   const shadow = {
     stateOf: async () => {
@@ -47,7 +45,7 @@ function liveFake(options: LiveOptions = {}): ReturnType<typeof fakeCtx> {
   } as unknown as DetailShadow
   const fake = fakeCtx({
     connection: connectionOf(),
-    sessions: { get: (id: string) => (id === 's1' ? { id } : undefined) },
+    sessions: { get: (id: string) => id === 's1' ? { id } : undefined },
     sessionProjections: { stateOf: () => {} },
   })
   watchDeltaChannel(fake.ctx, BOUNDS, makeColdReadGate(), gate, shadow, options.resolve)
@@ -156,7 +154,7 @@ describe('delta route', () => {
     const fake = liveFake({
       state: archiveState(2),
       gateState: { headers: [{ seq: 1, time: 1, tools: [{ name: 'bash', tokens: 4 }] }] },
-      resolve: name => (name === 'bash' ? 'plugin:bash' : undefined),
+      resolve: name => name === 'bash' ? 'plugin:bash' : undefined,
     })
     const body = await postJson(fake.captured, DELTA_ROUTE, { sessionId: 's1', seq: 1001, baseSeq: 1000 })
     assert.equal((body.value as ContextDelta).viewHeader?.tools[0].plugin, 'plugin:bash')

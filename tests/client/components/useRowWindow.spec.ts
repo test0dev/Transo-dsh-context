@@ -225,9 +225,8 @@ describe('useSurfaceWindow — estimated windows', () => {
       sizeOf(el, 100)
       await scrollBy(el, 200)
       const stable = numbers(el)
-      for (let round = 0; round < 12; round++) {
+      for (let round = 0; round < 12; round++)
         await m.update(h(Probe, { count: 50, options: { ...unstable() } }))
-      }
       assert.deepEqual(numbers(el), stable, 'the window survives identity churn unchanged')
       await m.unmount()
     } finally {
@@ -428,9 +427,8 @@ describe('useSurfaceWindow — focus and keyboard', () => {
       prevented.preventDefault()
       await act(async () => { document.activeElement?.dispatchEvent(prevented) })
       await act(async () => {
-        for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+        for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }])
           document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true, ...init }))
-        }
       })
       assert.equal(document.activeElement?.getAttribute('data-focus'), 'row-1', 'guarded keys leave the roving focus untouched')
       await m.unmount()
@@ -566,7 +564,7 @@ describe('useLazyMount', () => {
 function Probe(props: { attachRef?: boolean; wrap?: boolean; force?: boolean }) {
   const [ref, mounted] = useLazyMount(props.force === true)
   const body = mounted ? h('span', { 'data-mounted': 'yes' }) : h('span', { 'data-mounted': 'no' })
-  const inner = h('div', { ...(props.attachRef === false ? {} : { ref }), 'data-probe': '' }, body)
+  const inner = h('div', { ...props.attachRef === false ? {} : { ref }, 'data-probe': '' }, body)
   return props.wrap === true
     ? h('div', { 'data-conversation-scroll': '' }, inner)
     : inner
@@ -710,7 +708,7 @@ const MODAL_ATTR = 'data-lc-modal'
 function Probe(props: { kind?: ConversationSurfaceKind; attach?: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null)
   useConversationSurface(ref, props.kind)
-  return h('div', { ...(props.attach === false ? {} : { ref }), 'data-probe': '' })
+  return h('div', { ...props.attach === false ? {} : { ref }, 'data-probe': '' })
 }
 
 function Scene(props: { kind?: ConversationSurfaceKind; attach?: boolean; second?: boolean }) {

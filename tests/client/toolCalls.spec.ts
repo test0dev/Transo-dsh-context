@@ -22,8 +22,8 @@ function request(seq: number, turn?: number, step?: number): RequestRecord {
     inject: 0,
     assistant: 0,
     tool: 0,
-    ...(turn === undefined ? {} : { turn }),
-    ...(step === undefined ? {} : { step }),
+    ...turn === undefined ? {} : { turn },
+    ...step === undefined ? {} : { step },
   }
 }
 

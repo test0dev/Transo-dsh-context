@@ -89,14 +89,14 @@ export function agentRowOf(value: unknown): AgentRow | null {
   if (cached !== undefined) return cached
   const projections = asRecord(rec.projectionValues)
   const row: AgentRow = {
-    ...(typeof rec.displayTitle === 'string' ? { displayTitle: rec.displayTitle } : {}),
-    ...(typeof rec.title === 'string' ? { title: rec.title } : {}),
-    ...(typeof rec.parentId === 'string' ? { parentId: rec.parentId } : {}),
-    ...(rec.origin === 'subagent' || rec.origin === 'side' ? { origin: rec.origin } : {}),
+    ...typeof rec.displayTitle === 'string' ? { displayTitle: rec.displayTitle } : {},
+    ...typeof rec.title === 'string' ? { title: rec.title } : {},
+    ...typeof rec.parentId === 'string' ? { parentId: rec.parentId } : {},
+    ...rec.origin === 'subagent' || rec.origin === 'side' ? { origin: rec.origin } : {},
     running: rec.running === true,
     blank: rec.blank === true,
     updatedAt: numOf(rec.updatedAt),
-    ...(projections !== null ? { projections } : {}),
+    ...projections !== null ? { projections } : {},
   }
   rowCache.set(rec, row)
   return row
@@ -125,7 +125,7 @@ export function agentIdentityOf(value: unknown): AgentIdentity | null {
   const rec = asRecord(value)
   if (rec === null) return null
   if (rec.mode !== 'one-shot' && rec.mode !== 'continuable') return null
-  return { mode: rec.mode, ...(typeof rec.label === 'string' && rec.label !== '' ? { label: rec.label } : {}) }
+  return { mode: rec.mode, ...typeof rec.label === 'string' && rec.label !== '' ? { label: rec.label } : {} }
 }
 
 export function agentDurationOf(value: unknown): number | null {
@@ -148,9 +148,9 @@ export function agentStatsOf(values: Record<string, unknown> | undefined): Agent
   const breakdown = contextBreakdownOf(values?.contextBreakdown)
   const usage = tokenUsageOf(values?.tokenUsage)
   let head: Headline | null = null
-  if (timeline !== null) {
+  if (timeline !== null)
     head = headlineOf(timeline, pressure, breakdown)
-  } else if (pressure !== null) {
+  else if (pressure !== null) {
     const tokens = typeof pressure.projectedTokens === 'number' ? pressure.projectedTokens
       : typeof pressure.pressureTokens === 'number' ? pressure.pressureTokens
         : null
@@ -163,15 +163,15 @@ export function agentStatsOf(values: Record<string, unknown> | undefined): Agent
   }
   return {
     head,
-    requests: timeline !== null ? (timeline.counts?.steps ?? timeline.requests.length) : 0,
+    requests: timeline !== null ? timeline.counts?.steps ?? timeline.requests.length : 0,
     billed: billedOf(usage),
     costUsage: timeline?.cost ?? null,
     costRead: timeline?.costRead ?? null,
-    ...(timeline?.detailRev === undefined ? {} : { detailRev: timeline.detailRev }),
+    ...timeline?.detailRev === undefined ? {} : { detailRev: timeline.detailRev },
     durationMs: agentDurationOf(values?.subagentTiming),
     identity: agentIdentityOf(values?.subagent),
-    ...(timeline !== null && typeof timeline.model === 'string' ? { model: timeline.model } : {}),
-    ...(timeline !== null && typeof timeline.reasoningEffort === 'string' ? { reasoningEffort: timeline.reasoningEffort } : {}),
+    ...timeline !== null && typeof timeline.model === 'string' ? { model: timeline.model } : {},
+    ...timeline !== null && typeof timeline.reasoningEffort === 'string' ? { reasoningEffort: timeline.reasoningEffort } : {},
   }
 }
 
@@ -193,7 +193,7 @@ export function agentSelfOf(
     requests: timeline.counts?.steps ?? timeline.requests.length,
     costUsage: timeline.cost ?? null,
     costRead: timeline.costRead ?? null,
-    ...(timeline.detailRev === undefined ? {} : { detailRev: timeline.detailRev }),
+    ...timeline.detailRev === undefined ? {} : { detailRev: timeline.detailRev },
     durationMs: timeline.timing != null && timeline.timing.wallMs > 0 ? activeMsOf(timeline.timing) : null,
   }
 }
@@ -287,9 +287,8 @@ export function agentForestOf(
   const rows = familyRowsOf(snapshot, currentId)
   if (rows === null || currentId === undefined || currentId === '') return null
 
-  if (!rows.has(currentId)) {
+  if (!rows.has(currentId))
     rows.set(currentId, { running: false, blank: false, updatedAt: 0 })
-  }
 
   let root = currentId
   const chain = new Set<string>([currentId])
@@ -343,13 +342,13 @@ export function agentForestOf(
       ...stats,
       id,
       label: identity?.label ?? row.title ?? row.displayTitle ?? id,
-      ...(parentId !== undefined ? { parentId } : {}),
+      ...parentId !== undefined ? { parentId } : {},
       depth,
       family,
       isCurrent: id === currentId,
       running: row.running,
       completed: !row.running
-        && (agentTurnCompletedOf(values?.subagentTiming) || (!subagent && stats.requests > 0)),
+        && (agentTurnCompletedOf(values?.subagentTiming) || !subagent && stats.requests > 0),
       subagent,
       updatedAt: row.updatedAt,
     }
@@ -408,9 +407,8 @@ export function subagentCostFoldOf(
   landed?: ReadonlyMap<string, ContextTimeline>,
 ): SubagentCostFold {
   const rows = familyRowsOf(snapshot)
-  if (rows === null || currentId === undefined || currentId === '') {
+  if (rows === null || currentId === undefined || currentId === '')
     return { usage: null, cold: [], count: 0, costRead: null }
-  }
   const descendants = familyDescendantsOf(rows, currentId)
   const parts: SessionCostUsage[] = []
   const cold: string[] = []
@@ -426,9 +424,8 @@ export function subagentCostFoldOf(
     if (values?.contextTimeline === undefined) {
       if (head === undefined) cold.push(kid.id)
       else timeline = head
-    } else {
+    } else
       timeline = timelineOf(values.contextTimeline)
-    }
     if (timeline?.cost !== undefined) parts.push(timeline.cost)
     const read = timeline?.costRead
     if (read !== undefined) {
@@ -445,8 +442,8 @@ export function subagentCostFoldOf(
     ? {
       usd: usdAny ? usd : null,
       ready: complete && cold.length === 0,
-      ...(reads.some(read => read.faces !== undefined) ? { faces: reads.flatMap(read => read.faces ?? []) } : {}),
-      ...(reads.some(read => read.misses !== undefined) ? { misses: reads.flatMap(read => read.misses ?? []) } : {}),
+      ...reads.some(read => read.faces !== undefined) ? { faces: reads.flatMap(read => read.faces ?? []) } : {},
+      ...reads.some(read => read.misses !== undefined) ? { misses: reads.flatMap(read => read.misses ?? []) } : {},
     }
     : null
   return { usage: parts.length > 0 ? mergeCostUsage(...parts) : null, cold, count: descendants.length, costRead }
@@ -614,9 +611,8 @@ export function neighborhoodOf(forest: AgentForest, id: string | null): Set<stri
     if (n.id === id) {
       found = true
       if (n.parentId !== undefined) related.add(n.parentId)
-    } else if (n.parentId === id) {
+    } else if (n.parentId === id)
       related.add(n.id)
-    }
   }
   return found ? related : null
 }
@@ -627,9 +623,8 @@ export function runningOnlyForestOf(forest: AgentForest): AgentForest {
   const keepChainOf = (id: string | undefined): void => {
     for (let cur = id; cur !== undefined && !keep.has(cur); cur = parentOf.get(cur)) keep.add(cur)
   }
-  for (const node of forest.nodes) {
+  for (const node of forest.nodes)
     if (node.running) keepChainOf(node.id)
-  }
   keepChainOf(forest.nodes.find(node => node.isCurrent)?.id)
   return {
     nodes: forest.nodes.filter(node => keep.has(node.id)),
@@ -665,7 +660,7 @@ export function barSegments(parts: PartsPart[], pct: number | null, fallbackColo
   if (total > 0) {
     for (const p of parts) {
       if (p.value <= 0) continue
-      const share = (p.value / total) * occ
+      const share = p.value / total * occ
       if (share <= 0) continue
       segs.push({ key: p.key, color: p.color, share, free: false })
       acc += share
@@ -674,9 +669,8 @@ export function barSegments(parts: PartsPart[], pct: number | null, fallbackColo
     segs.push({ key: 'fill', color: fallbackColor, share: occ, free: false })
     acc = occ
   }
-  if (pct !== null && acc < 1) {
+  if (pct !== null && acc < 1)
     segs.push({ key: 'free', color: '', share: 1 - acc, free: true })
-  }
   return segs
 }
 

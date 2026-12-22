@@ -60,6 +60,7 @@ export interface TipBriefLine {
 
 export interface TipContent {
   head?: string
+  headAside?: string
   figure?: string
   headColor?: string
   metric?: string
@@ -87,9 +88,8 @@ export function placePanelTip(
   const maxTop = viewport.height - box.height - TIP_MARGIN
   const centredLeft = clampPlacement(anchor.left + anchor.width / 2 - box.width / 2, TIP_MARGIN, viewport.width - box.width - TIP_MARGIN)
   const alignedTop = align === 'start' ? anchor.top : anchor.top + anchor.height / 2 - box.height / 2
-  if (panel.left - TIP_GAP - box.width >= TIP_MARGIN) {
+  if (panel.left - TIP_GAP - box.width >= TIP_MARGIN)
     return { left: Math.round(panel.left - TIP_GAP - box.width), top: clampPlacement(alignedTop, TIP_MARGIN, maxTop) }
-  }
   const above = anchor.top - TIP_GAP - box.height
   if (above >= TIP_MARGIN && above <= maxTop) return { left: centredLeft, top: Math.round(above) }
   const below = anchor.bottom + TIP_GAP
@@ -203,7 +203,7 @@ export function useTipShift(
     const wrapW = wrapRef.current?.getBoundingClientRect().width ?? 0
     const tipW = tipRef.current?.getBoundingClientRect().width ?? 0
     const current = anchorRef.current
-    setShift((prev) => {
+    setShift(prev => {
       if (current === null || wrapW <= 0 || tipW <= 0) return prev === 0 ? prev : 0
       const next = tipShiftOf(current.unit === 'pct' ? current.value / 100 * wrapW : current.value, tipW, wrapW)
       return next === prev ? prev : next
@@ -251,11 +251,12 @@ export interface TipBubbleProps {
   onPointerDown?: (event: PointerEvent<HTMLDivElement>) => void
 }
 
-function TipHead(props: { head?: string; color?: string }): ReactElement {
+function TipHead(props: { head?: string; color?: string; aside?: string }): ReactElement {
   return (
     <b className="lc-bar-tip-head">
       {props.color !== undefined ? <i className="lc-bar-tip-dot" style={{ background: props.color }} /> : null}
-      {props.head}
+      {props.head}{props.aside === undefined ? null : ' '}
+      {props.aside !== undefined ? <span className="lc-bar-tip-head-aside">{props.aside}</span> : null}
     </b>
   )
 }
@@ -287,7 +288,7 @@ export function TipBubble(props: TipBubbleProps): ReactElement {
             ? (
               <>
                 <span className="lc-bar-tip-delta-head">
-                  <TipHead head={content.head} color={content.headColor} />{' '}
+                  <TipHead head={content.head} color={content.headColor} aside={content.headAside} />{' '}
                   <span className={`lc-bar-tip-fig${toneClass(content.tone)}`}>{content.figure}</span>
                 </span>
                 {content.rows !== undefined && content.rows.length > 0
@@ -336,7 +337,7 @@ export function TipBubble(props: TipBubbleProps): ReactElement {
               ? (
                 <span className="lc-bar-tip-stat">
                   <span className="lc-bar-tip-stat-head">
-                    <TipHead head={content.head} color={content.headColor} />
+                    <TipHead head={content.head} color={content.headColor} aside={content.headAside} />
                     {content.metric !== undefined ? <span className="lc-bar-tip-stat-fig">{content.metric}</span> : null}
                   </span>
                   {content.meta !== undefined ? <span className="lc-bar-tip-stat-sub">{content.meta}</span> : null}
@@ -344,7 +345,7 @@ export function TipBubble(props: TipBubbleProps): ReactElement {
               )
               : (
                 <>
-                  <TipHead head={content.head} color={content.headColor} />{' '}
+                  <TipHead head={content.head} color={content.headColor} aside={content.headAside} />{' '}
                   <span className="lc-bar-tip-fig">{content.figure}</span>{' '}
                   {content.note !== undefined ? <span className="lc-bar-tip-note">{content.note}</span> : null}
                 </>

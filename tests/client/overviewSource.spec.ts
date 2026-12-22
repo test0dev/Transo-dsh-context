@@ -80,7 +80,7 @@ function stubFailing(failure: 'thrown' | 'http' | 'envelope' | 'malformed'): voi
 
 function stubServed(payload: (scope: OverviewScope) => Record<string, unknown>): Call[] {
   const served = new Set<string>()
-  return stubRoutes((call) => {
+  return stubRoutes(call => {
     const scope = call.body.scope as OverviewScope
     const key = JSON.stringify([call.body.part, scope])
     if (call.body.revision === 'r1' && served.has(key)) return { revision: 'r1', unchanged: true }
@@ -94,7 +94,7 @@ function stubDeferred(): { bodies: Record<string, unknown>[]; releases: ((value:
   const releases: ((value: unknown) => void)[] = []
   vi.stubGlobal('fetch', async (_input: unknown, init: { body: string }) => {
     bodies.push(JSON.parse(init.body) as Record<string, unknown>)
-    const value = await new Promise<unknown>((resolve) => { releases.push(resolve) })
+    const value = await new Promise<unknown>(resolve => { releases.push(resolve) })
     return { ok: true, json: async () => ({ ok: true, value }) }
   })
   return { bodies, releases }
@@ -241,11 +241,10 @@ describe('useOverviewSummary', () => {
       const probe = await mountSummary(mod, { range: '30d' })
       await advance(0)
       const resolved = lastOf(probe.states).data?.summary.window
-      if (typeof window === 'object' && window.start === 1 && window.end === null) {
+      if (typeof window === 'object' && window.start === 1 && window.end === null)
         assert.deepEqual(resolved, window)
-      } else {
+      else
         assert.equal(resolved, undefined)
-      }
       await probe.m.unmount()
     }
   })
@@ -254,7 +253,7 @@ describe('useOverviewSummary', () => {
     vi.useFakeTimers()
     const mod = await fresh()
     const probe = await mountSummary(mod, { range: '30d' })
-    const calls = stubRoutes((_call, index) => (index === 0 ? summaryValue() : { revision: 'r1', unchanged: true }))
+    const calls = stubRoutes((_call, index) => index === 0 ? summaryValue() : { revision: 'r1', unchanged: true })
     await advance(0)
     assert.equal(lastOf(probe.states).data?.summary.sessions, 2)
     mod.invalidation.invalidate('overview')
@@ -501,7 +500,7 @@ describe('useOverviewSummary', () => {
     vi.useFakeTimers()
     const mod = await fresh()
     let release: ((value: unknown) => void) | null = null
-    const calls = stubRoutes(() => new Promise<unknown>((resolve) => { release = resolve }))
+    const calls = stubRoutes(() => new Promise<unknown>(resolve => { release = resolve }))
     const probe = await mountSummary(mod, { range: '30d' })
     await advance(0)
     assert.equal(calls.length, 1)
@@ -727,7 +726,7 @@ describe('summary coverage host continuation', () => {
     const mod = await fresh()
     const calls = stubRoutes(() => summaryValue())
     const kinds: string[] = []
-    mod.invalidation.subscribeInvalidations((event) => { kinds.push(event.kind) })
+    mod.invalidation.subscribeInvalidations(event => { kinds.push(event.kind) })
     await mod.source.retryBackfill()
     assert.deepEqual(calls, [{ route: BACKFILL_ROUTE, body: {}, method: 'POST' }])
     assert.deepEqual(kinds, ['overview'], 'the retried pass repaints the panel')
@@ -737,7 +736,7 @@ describe('summary coverage host continuation', () => {
     const mod = await fresh()
     vi.stubGlobal('fetch', async () => { throw new Error('offline') })
     const kinds: string[] = []
-    mod.invalidation.subscribeInvalidations((event) => { kinds.push(event.kind) })
+    mod.invalidation.subscribeInvalidations(event => { kinds.push(event.kind) })
     await mod.source.retryBackfill()
     assert.deepEqual(kinds, ['overview'])
   })

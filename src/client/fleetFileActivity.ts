@@ -96,16 +96,15 @@ interface ReadState {
 
 function entryBytesOf(entry: AgentEntry): number {
   let bytes = WIRE_BYTES.base + textBytes(entry.id)
-  for (const op of entry.ops) {
+  for (const op of entry.ops)
     bytes += WIRE_BYTES.fileOp + textBytes(op.path) + textBytes(op.tool) + textBytes(op.detail) + textBytes(op.program)
-  }
   return bytes
 }
 
 const entries = makeRetentionCache<string, AgentEntry>('fleetPreview', {
   sizeOf: entryBytesOf,
   evictable: entry => entry.refs === 0,
-  onEvict: (entry) => {
+  onEvict: entry => {
     entry.generation += 1
     entry.abort?.abort()
     entry.abort = undefined
@@ -198,7 +197,7 @@ function start(entry: AgentEntry, stamp: number, attempt: number): void {
 }
 
 function waitForRetry(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const finish = (): void => {
       clearTimeout(timer)
       signal.removeEventListener('abort', finish)

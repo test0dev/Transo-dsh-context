@@ -271,6 +271,10 @@
         "react"
       ],
       "rules": {
+        "curly": [
+          "error",
+          "multi-or-nest"
+        ],
         "react/rules-of-hooks": "error"
       }
     },
@@ -330,7 +334,14 @@
           "error",
           "as-needed",
           {
-            "requireForBlockBody": true
+            "requireForBlockBody": false
+          }
+        ],
+        "@stylistic/no-extra-parens": [
+          "error",
+          "all",
+          {
+            "ignoreJSX": "all"
           }
         ],
         "@stylistic/member-delimiter-style": [
@@ -435,6 +446,20 @@
         "@stylistic/eslint-plugin"
       ],
       "rules": {
+        "@stylistic/arrow-parens": [
+          "error",
+          "as-needed",
+          {
+            "requireForBlockBody": false
+          }
+        ],
+        "@stylistic/no-extra-parens": [
+          "error",
+          "all",
+          {
+            "ignoreJSX": "all"
+          }
+        ],
         "@stylistic/max-len": [
           "error",
           {

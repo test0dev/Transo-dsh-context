@@ -87,7 +87,7 @@ function resolvedWindowOf(value: unknown): OverviewResolvedWindow | undefined {
   const end = data.end === null ? null : numOf(data.end)
   const from = data.from === null ? null : stringOf(data.from)
   const to = data.to === null ? null : stringOf(data.to)
-  if (start === null || (end === null && data.end !== null) || from === undefined || to === undefined) return undefined
+  if (start === null || end === null && data.end !== null || from === undefined || to === undefined) return undefined
   return { start, end, from, to }
 }
 
@@ -115,9 +115,8 @@ function coverageOf(value: unknown): BackfillCoverage | null {
   for (const field of fields) {
     if (field === 'complete' || field === 'running') {
       if (typeof data[field] !== 'boolean') return null
-    } else if (nonNegativeOf(data[field]) === null) {
+    } else if (nonNegativeOf(data[field]) === null)
       return null
-    }
   }
   const unreadableSessions = issuesOf(data.unreadableSessions)
   const failedSessions = issuesOf(data.failedSessions)
@@ -130,8 +129,8 @@ function coverageOf(value: unknown): BackfillCoverage | null {
     covered: data.covered as number,
     unsupported: data.unsupported as number,
     unreadable: data.unreadable as number,
-    ...(unreadableSessions === undefined ? {} : { unreadableSessions }),
-    ...(failedSessions === undefined ? {} : { failedSessions }),
+    ...unreadableSessions === undefined ? {} : { unreadableSessions },
+    ...failedSessions === undefined ? {} : { failedSessions },
   }
 }
 
@@ -168,7 +167,7 @@ function summaryOf(value: unknown): OverviewSummary | null {
     timing: timingOf(data.timing),
     windowTiming,
     series,
-    ...(window === undefined ? {} : { window }),
+    ...window === undefined ? {} : { window },
     coverage,
   }
 }
@@ -208,22 +207,22 @@ function pageOf(value: unknown): OverviewPage | null {
     rows.push({
       id,
       title,
-      ...(stringOf(row.cwd) === undefined ? {} : { cwd: row.cwd as string }),
+      ...stringOf(row.cwd) === undefined ? {} : { cwd: row.cwd as string },
       updatedAt,
       running: row.running === true,
       archived: row.archived === true,
-      ...(stringOf(row.group) === undefined ? {} : { group: row.group as string }),
+      ...stringOf(row.group) === undefined ? {} : { group: row.group as string },
       tokens: nonNegativeOf(row.tokens) ?? 0,
       turns: nonNegativeOf(row.turns) ?? 0,
-      ...(nonNegativeOf(row.steps) === null ? {} : { steps: row.steps as number }),
+      ...nonNegativeOf(row.steps) === null ? {} : { steps: row.steps as number },
       parts,
       total: nonNegativeOf(row.total) ?? 0,
-      ...(numOf(row.contextWindow) === null ? {} : { contextWindow: row.contextWindow as number }),
-      ...(numOf(row.maxOutputTokens) === null ? {} : { maxOutputTokens: row.maxOutputTokens as number }),
-      ...(stringOf(row.model) === undefined ? {} : { model: row.model as string }),
-      ...(stringOf(row.lastUser) === undefined ? {} : { lastUser: row.lastUser as string }),
+      ...numOf(row.contextWindow) === null ? {} : { contextWindow: row.contextWindow as number },
+      ...numOf(row.maxOutputTokens) === null ? {} : { maxOutputTokens: row.maxOutputTokens as number },
+      ...stringOf(row.model) === undefined ? {} : { model: row.model as string },
+      ...stringOf(row.lastUser) === undefined ? {} : { lastUser: row.lastUser as string },
       costUsd: row.costUsd === null ? null : numOf(row.costUsd),
-      ...(stringOf(row.createdDay) === undefined ? {} : { createdDay: row.createdDay as string }),
+      ...stringOf(row.createdDay) === undefined ? {} : { createdDay: row.createdDay as string },
     })
   }
   const groups: OverviewPage['groups'] = []
@@ -406,7 +405,7 @@ function useOverviewPart<T>(options: PartOptions<T>): PartState<T> {
       clearTimer()
       timers.refresh = setTimeout(() => { timers.refresh = null; void fetchNow() }, delay)
     }
-    const off = subscribeInvalidations((event) => {
+    const off = subscribeInvalidations(event => {
       if (stopped()) return
       if (event.kind === 'overview' || event.kind === 'sessions' || event.kind === 'pricing') schedule(REFRESH_COALESCE_MS)
     })
@@ -428,7 +427,7 @@ function useOverviewPart<T>(options: PartOptions<T>): PartState<T> {
   return {
     data: painted === null ? null : painted.value,
     pending,
-    stale: stale || (painted !== null && heldPart === null),
+    stale: stale || painted !== null && heldPart === null,
     error,
     revision: heldPart === null ? null : heldPart.revision,
   }
