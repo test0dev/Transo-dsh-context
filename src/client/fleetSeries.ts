@@ -43,19 +43,23 @@ export interface FleetIncrementState extends FleetSeriesState {
 }
 
 interface FleetReadState<T> {
-  rows: ReadonlyMap<string, readonly T[]>
-  pending: boolean
+  value: T | null
   failed: boolean
-  idle: boolean
+  targetIds: string
 }
+
+interface FleetIncrementData {
+  series: ReadonlyMap<string, readonly IncrementRequest[]>
+  spans: ReadonlyMap<string, readonly FleetActiveSpan[]>
+}
+
+const EMPTY_SERIES: ReadonlyMap<string, readonly IncrementRequest[]> = new Map()
+
+const EMPTY_SPANS: ReadonlyMap<string, readonly FleetActiveSpan[]> = new Map()
 
 const HISTORY_PAGE = 1_000
 
-async function loadHistoryRows<T extends HistoryRow>(
-  id: string,
-  part: 'requests' | 'spans',
-  signal?: AbortSignal,
-): Promise<T[]> {
+async function loadHistoryRows<T extends HistoryRow>(id: string, part: 'requests' | 'spans', signal?: AbortSignal): Promise<T[]> {
   const readPage = makeFactsFetchers(id, signal)?.history
   if (readPage === undefined) throw new Error('fleet-series history read failed')
   const first = await readPage(part, undefined, HISTORY_PAGE)
@@ -69,10 +73,7 @@ async function loadHistoryRows<T extends HistoryRow>(
     }
     return readPage(requestedPart, cursor, limit)
   }
-  const rows = await loadAllHistory<T>(history, part, {
-    rev: first.rev,
-    cancelled: () => false,
-  })
+  const rows = await loadAllHistory<T>(history, part, { rev: first.rev, cancelled: () => false })
   if (!Array.isArray(rows)) throw new Error('fleet-series history read failed')
   return rows
 }
@@ -87,10 +88,7 @@ async function fullHistoryActivity(id: string, signal?: AbortSignal): Promise<Fl
   return rows.map(span => ({ start: span.start, end: span.end }))
 }
 
-async function readByTarget<T>(
-  targets: readonly FleetSeriesTarget[],
-  read: (target: FleetSeriesTarget) => Promise<readonly T[]>,
-): Promise<ReadonlyMap<string, readonly T[]>> {
+async function readByTarget<T>(targets: readonly FleetSeriesTarget[], read: (target: FleetSeriesTarget) => Promise<readonly T[]>): Promise<ReadonlyMap<string, readonly T[]>> {
   if (targets.length === 0) return new Map()
   const reads = await Promise.all(targets.map(async target => [target.id, await read(target)] as const))
   const values = new Map<string, readonly T[]>()
@@ -98,96 +96,88 @@ async function readByTarget<T>(
   return values
 }
 
-export async function fetchFleetSeries(
-  targets: readonly FleetSeriesTarget[],
-  signal?: AbortSignal,
-): Promise<ReadonlyMap<string, readonly IncrementRequest[]>> {
+export async function fetchFleetSeries(targets: readonly FleetSeriesTarget[], signal?: AbortSignal): Promise<ReadonlyMap<string, readonly IncrementRequest[]>> {
   return readByTarget(targets, async target => {
-    const read = await postRoute(FACTS_ROUTE, { sessionId: target.id, parts: ['series'] }, value => factsOf(value), {
-      label: 'fleet-series',
-      ...signal === undefined ? {} : { signal },
-    })
+    const read = await postRoute(FACTS_ROUTE, { sessionId: target.id, parts: ['series'] }, value => factsOf(value), { label: 'fleet-series', ...(signal === undefined ? {} : { signal }) })
     const raw = read?.parts.series
     if (raw === undefined) {
       if (target.requests === undefined) throw new Error(`fleet-series missing for ${target.id}`)
       return fullHistorySeries(target.id, signal)
     }
-    if (target.requests !== undefined && raw.length < target.requests)
-      return fullHistorySeries(target.id, signal)
+    if (target.requests !== undefined && raw.length < target.requests) return fullHistorySeries(target.id, signal)
     return raw.map(request => ({ time: request.time, total: request.total }))
   })
 }
 
-export async function fetchFleetActivity(
-  targets: readonly FleetSeriesTarget[],
-  signal?: AbortSignal,
-): Promise<ReadonlyMap<string, readonly FleetActiveSpan[]>> {
+export async function fetchFleetActivity(targets: readonly FleetSeriesTarget[], signal?: AbortSignal): Promise<ReadonlyMap<string, readonly FleetActiveSpan[]>> {
   return readByTarget(targets, target => fullHistoryActivity(target.id, signal))
 }
 
+async function fetchFleetIncrement(targets: readonly FleetSeriesTarget[], signal?: AbortSignal): Promise<FleetIncrementData> {
+  const [series, spans] = await Promise.all([fetchFleetSeries(targets, signal), fetchFleetActivity(targets, signal)])
+  return { series, spans }
+}
+
 function fleetTargetSignature(targets: readonly FleetSeriesTarget[]): string {
-  return targets.map(target =>
-    `${target.id}@${String(target.updatedAt)}@${String(target.requests ?? '')}@${String(target.detailRev ?? '')}`).join('\u0001')
+  return targets.map(target => `${target.id}@${String(target.updatedAt)}@${String(target.requests ?? '')}@${String(target.detailRev ?? '')}`).join('\u0001')
+}
+
+function fleetTargetIds(targets: readonly FleetSeriesTarget[]): string {
+  return [...new Set(targets.map(target => target.id))].sort().join('\u0001')
 }
 
 function useFleetRead<T>(
   targets: readonly FleetSeriesTarget[],
   enabled: boolean,
-  load: (targets: readonly FleetSeriesTarget[], signal?: AbortSignal) => Promise<ReadonlyMap<string, readonly T[]>>,
-): { rows: ReadonlyMap<string, readonly T[]>; pending: boolean; failed: boolean; retry: () => void } {
-  const [state, setState] = useState<FleetReadState<T>>({ rows: new Map(), pending: false, failed: false, idle: true })
+  load: (targets: readonly FleetSeriesTarget[], signal?: AbortSignal) => Promise<T>,
+): { value: T | null; pending: boolean; failed: boolean; retry: () => void } {
+  const [state, setState] = useState<FleetReadState<T>>({ value: null, failed: false, targetIds: '' })
   const [retryVersion, setRetryVersion] = useState(0)
-  const retry = useCallback(() => { setRetryVersion(value => value + 1) }, [])
+  const retry = useCallback(() => {
+    setRetryVersion(value => value + 1)
+  }, [])
   const signature = fleetTargetSignature(targets)
   useEffect(() => {
     if (!enabled || targets.length === 0) {
-      setState({ rows: new Map(), pending: false, failed: false, idle: true })
+      setState({ value: null, failed: false, targetIds: '' })
       return
     }
     const controller = new AbortController()
     let active = true
-    setState({ rows: new Map(), pending: true, failed: false, idle: false })
-    void load(targets, controller.signal).then(rows => {
-      if (!active) return
-      setState({ rows, pending: false, failed: false, idle: false })
-    }, () => {
-      if (!active) return
-      setState({ rows: new Map(), pending: false, failed: true, idle: false })
-    })
+    const ids = fleetTargetIds(targets)
+    setState(prev => (prev.value !== null && prev.targetIds === ids ? { ...prev, failed: false } : { value: null, failed: false, targetIds: ids }))
+    void load(targets, controller.signal).then(
+      value => {
+        if (!active) return
+        setState({ value, failed: false, targetIds: ids })
+      },
+      () => {
+        if (!active) return
+        setState(prev => ({ ...prev, failed: true }))
+      },
+    )
     return () => {
       active = false
       controller.abort()
     }
   }, [enabled, load, retryVersion, signature])
-  return {
-    rows: state.rows,
-    pending: state.pending || enabled && targets.length > 0 && state.idle,
-    failed: state.failed,
-    retry,
-  }
+  const current = enabled && state.targetIds === fleetTargetIds(targets)
+  const value = current ? state.value : null
+  const failed = current && state.failed
+  return { value, pending: enabled && targets.length > 0 && value === null && !failed, failed, retry }
 }
 
 export function useFleetActivity(targets: readonly FleetSeriesTarget[], enabled: boolean): FleetActivityState {
   const read = useFleetRead(targets, enabled, fetchFleetActivity)
-  return { spans: read.rows, pending: read.pending, failed: read.failed, retry: read.retry }
+  return { spans: read.value ?? EMPTY_SPANS, pending: read.pending, failed: read.failed, retry: read.retry }
 }
 
 export function useFleetSeries(targets: readonly FleetSeriesTarget[], enabled: boolean): FleetSeriesState {
   const read = useFleetRead(targets, enabled, fetchFleetSeries)
-  return { series: read.rows, pending: read.pending, failed: read.failed, retry: read.retry }
+  return { series: read.value ?? EMPTY_SERIES, pending: read.pending, failed: read.failed, retry: read.retry }
 }
 
 export function useFleetIncrement(targets: readonly FleetSeriesTarget[], enabled: boolean): FleetIncrementState {
-  const series = useFleetSeries(targets, enabled)
-  const activity = useFleetActivity(targets, enabled)
-  return {
-    series: series.series,
-    spans: activity.spans,
-    pending: series.pending || activity.pending,
-    failed: series.failed || activity.failed,
-    retry: () => {
-      series.retry()
-      activity.retry()
-    },
-  }
+  const read = useFleetRead(targets, enabled, fetchFleetIncrement)
+  return { series: read.value?.series ?? EMPTY_SERIES, spans: read.value?.spans ?? EMPTY_SPANS, pending: read.pending, failed: read.failed, retry: read.retry }
 }

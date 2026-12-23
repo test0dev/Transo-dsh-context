@@ -1,40 +1,27 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
 import { LEAD_HUE } from '../agentTree'
 import type { CommsAgent } from '../commsModel'
-import { fmt } from '../format'
 import type { CommsRow, FleetDelegationRow } from '../fleetDetail'
 import type { FleetActiveSpan, IncrementRequest } from '../fleetSeries'
+import { fmt } from '../format'
 import type { Translate } from '../i18n'
 import { buildPulseIncrement, compactSpanOf, type PulseIncrementAgent, type PulseIncrementFlagEvent, type PulseIncrementModel } from '../pulseIncrementModel'
+import { PulseIncrementFlagTip, FLAG_TIP_KIND_LABELS, flagEventSelectedOf, flagEventShortLabel, flagReportToneOf, reportToneColorOf, type FlagTipKindView } from './pulseIncrementFlagTip'
 import { SkeletonBar, SkeletonPlot, SkeletonRows } from './skeleton'
 
 const VIEW_WIDTH = 1000
 const TOP = 6
 const FLAG_KINDS = ['delegation', 'report'] as const
-type FlagKind = typeof FLAG_KINDS[number]
-const FLAG_KIND_KEYS: Record<FlagKind, 'fleet.pulse.delegationShort' | 'fleet.increment.reportKind'> = {
-  delegation: 'fleet.pulse.delegationShort',
-  report: 'fleet.increment.reportKind',
-}
-const FLAG_POLE_COLOR: Record<FlagKind, string> = {
-  delegation: 'var(--lc-pulse-cyan)',
-  report: 'var(--dsw-alias-state-success-primary, #22c55e)',
-}
 
 export function incrementRangeKeysOf(bucketSize: number) {
   return bucketSize > 1
     ? {
-      hint: 'fleet.increment.hintRange' as const,
-      ledger: 'fleet.increment.ledgerMinuteRange' as const,
-      tag: 'fleet.increment.tagMinuteRange' as const,
-      caption: 'fleet.increment.captionMinuteRange' as const,
-    }
-    : {
-      hint: 'fleet.increment.hint' as const,
-      ledger: 'fleet.increment.ledgerMinute' as const,
-      tag: 'fleet.increment.tagMinute' as const,
-      caption: 'fleet.increment.captionMinute' as const,
-    }
+        hint: 'fleet.increment.hintRange' as const,
+        ledger: 'fleet.increment.ledgerMinuteRange' as const,
+        tag: 'fleet.increment.tagMinuteRange' as const,
+        caption: 'fleet.increment.captionMinuteRange' as const,
+      }
+    : { hint: 'fleet.increment.hint' as const, ledger: 'fleet.increment.ledgerMinute' as const, tag: 'fleet.increment.tagMinute' as const, caption: 'fleet.increment.captionMinute' as const }
 }
 
 export interface PulseIncrementProps {
@@ -45,6 +32,7 @@ export interface PulseIncrementProps {
   failed: boolean
   onRetry: () => void
   agents: ReadonlyMap<string, CommsAgent>
+  agentOf: (id: string) => CommsAgent
   usage: ReadonlyMap<string, number>
   delegations: readonly FleetDelegationRow[]
   comms: readonly CommsRow[]
@@ -66,26 +54,20 @@ interface AgentView extends PulseIncrementAgent {
 
 type FlagEventView = PulseIncrementFlagEvent & { name: string }
 
-interface FlagKindView {
-  kind: FlagKind
-  count: number
-}
-
 interface FlagView {
   bucket: number
   events: FlagEventView[]
-  kinds: FlagKindView[]
-  primaryAgent: string | null
+  kinds: FlagTipKindView[]
 }
 
 function yOf(value: number, max: number): number {
-  return 100 - value / max * (100 - TOP)
+  return 100 - (value / max) * (100 - TOP)
 }
 
 function linePathOf(values: readonly number[], max: number): string {
   let path = `M 0 ${yOf(values[0], max)}`
   for (let index = 0; index < values.length; index++) {
-    path += ` H ${(index + 1) / values.length * VIEW_WIDTH}`
+    path += ` H ${((index + 1) / values.length) * VIEW_WIDTH}`
     if (index < values.length - 1) path += ` V ${yOf(values[index + 1], max)}`
   }
   return path
@@ -94,12 +76,12 @@ function linePathOf(values: readonly number[], max: number): string {
 function areaPathOf(top: readonly number[], base: readonly number[], max: number): string {
   let path = `M 0 ${yOf(top[0], max)}`
   for (let index = 0; index < top.length; index++) {
-    path += ` H ${(index + 1) / top.length * VIEW_WIDTH}`
+    path += ` H ${((index + 1) / top.length) * VIEW_WIDTH}`
     if (index < top.length - 1) path += ` V ${yOf(top[index + 1], max)}`
   }
   path += ` V ${yOf(base[base.length - 1], max)}`
   for (let index = top.length - 1; index >= 0; index--) {
-    path += ` H ${index / top.length * VIEW_WIDTH}`
+    path += ` H ${(index / top.length) * VIEW_WIDTH}`
     if (index > 0) path += ` V ${yOf(base[index - 1], max)}`
   }
   return `${path} Z`
@@ -118,13 +100,17 @@ function EmptyIncrement(props: { failed: boolean; onRetry: () => void; t: Transl
     <section className="lc-inc lc-inc-empty" aria-label={props.t('fleet.increment.aria')}>
       <div className="lc-card lc-inc-empty-card">
         <div className="lc-card-title">
-          <span className="lc-card-title-text">{markOf()}{props.t('fleet.increment.title')}</span>
-          <span className="lc-card-sub">{props.t('fleet.increment.subtitle')}</span>
+          <span className="lc-card-title-text">
+            {markOf()}
+            {props.t('fleet.increment.title')}
+          </span>
         </div>
-        <div className="lc-inc-empty-note">
-          {props.failed ? props.t('fleet.increment.loadFailed') : props.t('fleet.increment.empty')}
-        </div>
-        {props.failed ? <button type="button" className="lc-gran-btn lc-inc-retry" onClick={props.onRetry}>{props.t('error.retry')}</button> : null}
+        <div className="lc-inc-empty-note">{props.failed ? props.t('fleet.increment.loadFailed') : props.t('fleet.increment.empty')}</div>
+        {props.failed ? (
+          <button type="button" className="lc-gran-btn lc-inc-retry" onClick={props.onRetry}>
+            {props.t('error.retry')}
+          </button>
+        ) : null}
       </div>
     </section>
   )
@@ -138,16 +124,19 @@ function PendingIncrement(props: { t: Translate }): ReactElement {
           <div className="lc-inc-heading">
             <span className="lc-inc-mark">{markOf()}</span>
             <h3>{props.t('fleet.increment.title')}</h3>
-            <span className="lc-inc-sub">{props.t('fleet.increment.subtitle')}</span>
           </div>
           <div className="lc-inc-head-side">
             <span className="lc-inc-window">{props.t('fleet.increment.loading')}</span>
           </div>
         </div>
-        <div className="lc-inc-loading-plot"><SkeletonPlot /></div>
+        <div className="lc-inc-loading-plot">
+          <SkeletonPlot />
+        </div>
       </section>
       <aside className="lc-card lc-inc-side lc-inc-loading-side" aria-hidden="true">
-        <div className="lc-inc-loading-head"><SkeletonBar /></div>
+        <div className="lc-inc-loading-head">
+          <SkeletonBar />
+        </div>
         <SkeletonRows rows={6} />
       </aside>
     </section>
@@ -156,13 +145,14 @@ function PendingIncrement(props: { t: Translate }): ReactElement {
 
 export function PulseIncrement(props: PulseIncrementProps): ReactElement {
   const model = useMemo(
-    () => buildPulseIncrement({
-      currentId: props.currentId,
-      series: props.series,
-      spans: props.spans ?? new Map<string, readonly FleetActiveSpan[]>(),
-      delegations: props.delegations,
-      comms: props.comms,
-    }),
+    () =>
+      buildPulseIncrement({
+        currentId: props.currentId,
+        series: props.series,
+        spans: props.spans ?? new Map<string, readonly FleetActiveSpan[]>(),
+        delegations: props.delegations,
+        comms: props.comms,
+      }),
     [props.comms, props.currentId, props.delegations, props.series, props.spans],
   )
   if (props.pending) return <PendingIncrement t={props.t} />
@@ -176,9 +166,28 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   const plotRef = useRef<HTMLDivElement | null>(null)
   const [hoverMinute, setHoverMinute] = useState<number | null>(null)
   const [pinnedMinute, setPinnedMinute] = useState<number | null>(null)
+  const [hoverFlag, setHoverFlag] = useState<{ bucket: number; el: HTMLButtonElement } | null>(null)
+  const [focusFlag, setFocusFlag] = useState<{ bucket: number; el: HTMLButtonElement } | null>(null)
   const [hoverWave, setHoverWave] = useState<string | null>(null)
   const [focusWave, setFocusWave] = useState<string | null>(null)
   const n = model.bucketCount
+  const currentGradientId = `lc-inc-current-${useId().replaceAll(':', '')}`
+  const flagTipId = `lc-flagtip-${useId().replaceAll(':', '')}`
+  const waveKey = model.waves.map(wave => wave.id).join('\u0001')
+  useEffect(() => {
+    setHoverMinute(null)
+    setPinnedMinute(null)
+    setHoverFlag(null)
+    setFocusFlag(null)
+  }, [model.bucketSize, n])
+  useEffect(() => {
+    setHoverWave(null)
+    setFocusWave(null)
+  }, [waveKey])
+  useEffect(() => {
+    if (hoverFlag !== null && (!hoverFlag.el.isConnected || !model.flags.some(flag => flag.bucket === hoverFlag.bucket))) setHoverFlag(null)
+    if (focusFlag !== null && (!focusFlag.el.isConnected || !model.flags.some(flag => flag.bucket === focusFlag.bucket))) setFocusFlag(null)
+  }, [model.flags, hoverFlag, focusFlag])
   const views = useMemo(() => {
     const infoOf = (id: string): CommsAgent | undefined => agents.get(id)
     const currentInfo = infoOf(currentId)
@@ -192,22 +201,25 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   }, [agents, currentId, model, t, usage])
   const viewOf = (id: string): AgentView => {
     const found = views.byId.get(id)
-    /* v8 ignore next 1 */
     if (found === undefined) return views.current
     return found
   }
-  const waveViews = useMemo(() => model.waves.map(wave => ({
-    ...wave,
-    hue: viewOf(wave.agentIds[0]).hue,
-  })), [model.waves, views])
-  const flagViews = useMemo<FlagView[]>(() => model.flags.map(flag => {
-    const events: FlagEventView[] = flag.events.map(event => ({ ...event, name: viewOf(event.agentId).name }))
-    const kinds = FLAG_KINDS
-      .map(kind => ({ kind, count: events.filter(event => event.kind === kind).length }))
-      .filter(item => item.count > 0)
-    const agentIds = [...new Set(events.map(event => event.agentId))]
-    return { bucket: flag.bucket, events, kinds, primaryAgent: agentIds.length === 1 ? agentIds[0] : null }
-  }), [model.flags, views])
+  const waveViews = useMemo(() => model.waves.map(wave => ({ ...wave, hue: viewOf(wave.agentIds[0]).hue })), [model.waves, views])
+  const flagViews = useMemo<FlagView[]>(
+    () =>
+      model.flags.map(flag => {
+        const events: FlagEventView[] = flag.events.map(event => ({ ...event, name: viewOf(event.agentId).name }))
+        const reportTone = flagReportToneOf(events)
+        const kinds: FlagTipKindView[] = FLAG_KINDS.map(kind => ({
+          kind,
+          count: events.filter(event => event.kind === kind).length,
+          tone: kind === 'report' ? reportTone : null,
+          color: kind === 'delegation' ? 'var(--lc-pulse-cyan)' : reportToneColorOf(reportTone),
+        })).filter(item => item.count > 0)
+        return { bucket: flag.bucket, events, kinds }
+      }),
+    [model.flags, views],
+  )
   const chart = useMemo(() => {
     const zero = new Array<number>(n).fill(0)
     let below = zero
@@ -226,11 +238,15 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   }, [model, n, views])
   const active = hoveredAgent ?? selectedAgent
   const focusedWave = waveViews.find(wave => wave.id === focusWave) ?? null
+  const focusedWaveId = focusedWave?.id ?? null
   const focusedAgentIds = new Set(focusedWave?.agentIds ?? [])
   const rangeKeys = incrementRangeKeysOf(model.bucketSize)
-  const effectiveMinute = hoverMinute ?? pinnedMinute
+  const validMinute = (minute: number | null): number | null => (minute !== null && minute < n ? minute : null)
+  const hover = validMinute(hoverMinute)
+  const pinned = validMinute(pinnedMinute)
+  const effectiveMinute = hover ?? pinned
   const usageMode = effectiveMinute === null
-  const pinnedOnly = hoverMinute === null && pinnedMinute !== null
+  const pinnedOnly = hover === null && pinned !== null
   const minuteTotal = effectiveMinute === null ? 0 : views.current.values[effectiveMinute] + model.minuteTotals[effectiveMinute]
   const otherSteps = model.totalSteps - views.current.stepsCount
   const otherPeak = Math.max(0, ...model.minuteTotals)
@@ -246,23 +262,21 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
     for (const flag of flagViews) {
       for (let index = 0; index < flag.events.length; index++) {
         const event = flag.events[index]
-        const matched = event.kind === 'delegation'
-          ? props.selectedDelegationKey === event.key
-          : props.selectedEventKey === event.key
+        const matched = flagEventSelectedOf(event, props.selectedEventKey, props.selectedDelegationKey)
         if (matched) return { flag, index, event }
       }
     }
     return null
   }, [flagViews, props.selectedDelegationKey, props.selectedEventKey])
   const activeEvent = activeInfo !== null && effectiveMinute === activeInfo.flag.bucket ? activeInfo.event : null
-  const activeLabel = activeEvent === null ? '' : `${activeEvent.name} · ${t(FLAG_KIND_KEYS[activeEvent.kind])}`
-  const flagTitleOf = (flag: FlagView): string => {
-    const count = flag.events.length > 1 ? ` · ${t('fleet.pulse.traffic', { n: flag.events.length })}` : ''
-    return `${model.bucketLabels[flag.bucket]}${count} · ${flag.kinds.map(item => t(FLAG_KIND_KEYS[item.kind])).join(' · ')}`
-  }
-  const selectedIndexOf = (flag: FlagView): number => flag.events.findIndex(event => event.kind === 'delegation'
-    ? props.selectedDelegationKey === event.key
-    : props.selectedEventKey === event.key)
+  const activeLabel = activeEvent === null ? '' : `${activeEvent.name} · ${flagEventShortLabel(activeEvent, t)}`
+  const flagTitleOf = (flag: FlagView): string =>
+    `${model.bucketLabels[flag.bucket]} · ${flag.kinds.map(item => `${t(FLAG_TIP_KIND_LABELS[item.kind])}${item.count > 1 ? ` ×${item.count}` : ''}`).join(' · ')}`
+
+  const shownFlagState = hoverFlag ?? focusFlag
+  const shownFlagView = shownFlagState === null ? null : (flagViews.find(item => item.bucket === shownFlagState.bucket) ?? null)
+  const flagTipTarget = shownFlagState !== null && shownFlagView !== null ? { anchor: shownFlagState.el, flag: shownFlagView } : null
+  const selectedIndexOf = (flag: FlagView): number => flag.events.findIndex(event => flagEventSelectedOf(event, props.selectedEventKey, props.selectedDelegationKey))
   const pickFlag = (flag: FlagView): void => {
     const currentIndex = selectedIndexOf(flag)
     const index = currentIndex < 0 ? 0 : (currentIndex + 1) % flag.events.length
@@ -277,10 +291,8 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   const pageAt = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
-    const current = pinnedMinute ?? 0
-    const next = event.key === 'ArrowLeft' ? Math.max(0, current - 1)
-      : event.key === 'ArrowRight' ? Math.min(n - 1, current + 1)
-        : event.key === 'Home' ? 0 : n - 1
+    const current = pinned ?? 0
+    const next = event.key === 'ArrowLeft' ? Math.max(0, current - 1) : event.key === 'ArrowRight' ? Math.min(n - 1, current + 1) : event.key === 'Home' ? 0 : n - 1
     setPinnedMinute(next)
   }
   const topMove = (event: ReactPointerEvent<SVGSVGElement>): void => {
@@ -291,7 +303,7 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
     const minute = minuteAt(event.clientX)
     const rect = event.currentTarget.getBoundingClientRect()
     const fraction = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
-    const value = Math.min(model.otherMax, Math.max(0, (1 - fraction) * 100 / (100 - TOP) * model.otherMax))
+    const value = Math.min(model.otherMax, Math.max(0, (((1 - fraction) * 100) / (100 - TOP)) * model.otherMax))
     let layer: string | null = null
     for (const item of chart.layers) {
       if (item.top[minute] > item.base[minute] && value > item.base[minute] && value <= item.top[minute]) {
@@ -304,20 +316,17 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   }
   const selectMinute = (event: ReactPointerEvent<SVGSVGElement>): void => {
     const minute = minuteAt(event.clientX)
-    setPinnedMinute(current => current === minute ? null : minute)
+    setPinnedMinute(current => (current === minute ? null : minute))
   }
   const currentOpacity = active !== null && active !== currentId ? 0.32 : 1
   const layerOpacity = (id: string): number => {
     if (active !== null) return active === currentId ? 0.28 : id === active ? 1 : 0.16
-    if (focusedWave !== null) return focusedAgentIds.has(id) ? 0.86 : 0.16
+    if (focusedWaveId !== null) return focusedAgentIds.has(id) ? 0.86 : 0.16
     return 0.86
   }
-  const rowDim = (id: string): boolean => active !== null
-    ? active !== id
-    : focusedWave !== null && id !== currentId && !focusedAgentIds.has(id)
-  const flagDim = (flag: FlagView): boolean => active !== null
-    ? !flag.events.some(event => event.agentId === active)
-    : focusedWave !== null && !flag.events.some(event => focusedAgentIds.has(event.agentId))
+  const rowDim = (id: string): boolean => (active !== null ? active !== id : focusedWaveId !== null && id !== currentId && !focusedAgentIds.has(id))
+  const flagDim = (flag: FlagView): boolean =>
+    active !== null ? !flag.events.some(event => event.agentId === active) : focusedWaveId !== null && !flag.events.some(event => focusedAgentIds.has(event.agentId))
   const gridOf = (max: number): ReactElement => (
     <>
       <line className="lc-inc-grid" x1="0" y1={yOf(max / 2, max)} x2={VIEW_WIDTH} y2={yOf(max / 2, max)} />
@@ -328,16 +337,16 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
   const bandsOf = (): ReactElement => (
     <>
       {waveViews.map(wave => {
-        const on = focusWave === wave.id
+        const on = focusedWaveId === wave.id
         const hovered = hoverWave === wave.id
-        const dim = focusWave !== null && !on
+        const dim = focusedWaveId !== null && !on
         const opacity = on ? 0.12 : hovered ? 0.09 : dim ? 0.02 : 0.05
         return (
           <rect
             key={wave.id}
-            x={wave.startIdx / n * VIEW_WIDTH}
+            x={(wave.startIdx / n) * VIEW_WIDTH}
             y="0"
-            width={(wave.endIdx - wave.startIdx + 1) / n * VIEW_WIDTH}
+            width={((wave.endIdx - wave.startIdx + 1) / n) * VIEW_WIDTH}
             height="100"
             fill={wave.hue}
             fillOpacity={opacity}
@@ -351,11 +360,7 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
     </>
   )
   const tickNodes = model.tickOffsets.map(offset => (
-    <span
-      key={offset}
-      className={`lc-inc-tick${offset === 0 ? ' start' : ''}${offset >= n ? ' end' : ''}`}
-      style={{ left: `${offset / n * 100}%` }}
-    >
+    <span key={offset} className={`lc-inc-tick${offset === 0 ? ' start' : ''}${offset >= n ? ' end' : ''}`} style={{ left: `${(offset / n) * 100}%` }}>
       {offset >= n ? model.windowEndLabel : model.bucketLabels[offset]}
     </span>
   ))
@@ -366,12 +371,18 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
           <div className="lc-inc-heading">
             <span className="lc-inc-mark">{markOf()}</span>
             <h3>{t('fleet.increment.title')}</h3>
-            <span className="lc-inc-sub">{t('fleet.increment.subtitle')}</span>
           </div>
           <div className="lc-inc-head-side">
             <span className="lc-inc-hint">{t(rangeKeys.hint)}</span>
-            <button type="button" className="lc-inc-info" aria-label={t('fleet.increment.definition')} data-tip={t('fleet.increment.definition')}>i</button>
+            <button type="button" className="lc-inc-info" aria-label={t('fleet.increment.definition')} data-tip={t('fleet.increment.definition')}>
+              i
+            </button>
             <span className="lc-inc-window">{t(model.activeAxis ? 'fleet.increment.activeWindow' : 'tip.duration', { n: compactSpanOf(n * model.bucketSize) })}</span>
+            {props.failed ? (
+              <button type="button" className="lc-gran-btn lc-inc-head-retry" title={t('fleet.increment.loadFailed')} onClick={props.onRetry}>
+                {t('error.retry')}
+              </button>
+            ) : null}
           </div>
         </div>
         <div className="lc-inc-chart">
@@ -395,13 +406,16 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
             tabIndex={0}
             role="group"
             aria-label={t('fleet.increment.aria')}
-            onPointerLeave={() => { setHoverMinute(null); props.onHoverAgent(null) }}
+            onPointerLeave={() => {
+              setHoverMinute(null)
+              props.onHoverAgent(null)
+            }}
             onKeyDown={pageAt}
           >
             <div className="lc-inc-plot-top">
               <svg viewBox={`0 0 ${VIEW_WIDTH} 100`} preserveAspectRatio="none" aria-hidden="true" onPointerMove={topMove} onClick={selectMinute}>
                 <defs>
-                  <linearGradient id="lcIncCurrentGrad" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id={currentGradientId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" stopColor={views.current.hue} stopOpacity="0.58" />
                     <stop offset="0.66" stopColor={views.current.hue} stopOpacity="0.17" />
                     <stop offset="1" stopColor={views.current.hue} stopOpacity="0.04" />
@@ -409,7 +423,7 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
                 </defs>
                 {gridOf(model.currentMax)}
                 {bandsOf()}
-                <path className="lc-inc-area-current" d={chart.currentArea} style={{ fill: 'url(#lcIncCurrentGrad)', opacity: currentOpacity }} />
+                <path className="lc-inc-area-current" d={chart.currentArea} style={{ fill: `url(#${currentGradientId})`, opacity: currentOpacity }} />
                 <path className="lc-inc-step-current" d={chart.currentLine} style={{ stroke: views.current.hue, opacity: currentOpacity }} />
               </svg>
             </div>
@@ -440,20 +454,26 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
             {waveViews.length > 0 ? (
               <div className="lc-inc-waves">
                 {waveViews.map(wave => {
-                  const left = wave.startIdx / n * 100
-                  const style = left > 88 ? { right: '2px', ['--lc-wave' as string]: wave.hue } as CSSProperties : { left: `${left}%`, ['--lc-wave' as string]: wave.hue } as CSSProperties
+                  const left = (wave.startIdx / n) * 100
+                  const style = left > 88 ? ({ right: '2px', ['--lc-wave' as string]: wave.hue } as CSSProperties) : ({ left: `${left}%`, ['--lc-wave' as string]: wave.hue } as CSSProperties)
                   return (
                     <button
                       key={wave.id}
                       type="button"
-                      className={`lc-inc-wave${focusWave === wave.id ? ' is-on' : ''}${hoverWave === wave.id ? ' is-hover' : ''}${focusWave !== null && focusWave !== wave.id ? ' is-dim' : ''}`}
+                      className={`lc-inc-wave${focusedWaveId === wave.id ? ' is-on' : ''}${hoverWave === wave.id ? ' is-hover' : ''}${focusedWaveId !== null && focusedWaveId !== wave.id ? ' is-dim' : ''}`}
                       style={style}
-                      aria-pressed={focusWave === wave.id}
+                      aria-pressed={focusedWaveId === wave.id}
                       aria-label={`${t('fleet.increment.wave', { n: String(wave.index).padStart(2, '0') })} · ${wave.startLabel}–${wave.endLabel} · ${t('agents.chip.count', { n: wave.agentIds.length })}`}
                       title={`${t('fleet.increment.wave', { n: String(wave.index).padStart(2, '0') })} · ${wave.startLabel}–${wave.endLabel} · ${t('agents.chip.count', { n: wave.agentIds.length })}`}
-                      onPointerEnter={() => { setHoverWave(wave.id) }}
-                      onPointerLeave={() => { setHoverWave(null) }}
-                      onClick={() => { setFocusWave(current => current === wave.id ? null : wave.id) }}
+                      onPointerEnter={() => {
+                        setHoverWave(wave.id)
+                      }}
+                      onPointerLeave={() => {
+                        setHoverWave(null)
+                      }}
+                      onClick={() => {
+                        setFocusWave(current => (current === wave.id ? null : wave.id))
+                      }}
                     >
                       {String(wave.index).padStart(2, '0')}
                     </button>
@@ -467,24 +487,40 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
                 return (
                   <div
                     key={flag.bucket}
-                    className={`lc-inc-flag${hoverMinute === flag.bucket ? ' is-hover' : ''}${activeFlag ? ' is-active' : ''}${flagDim(flag) ? ' is-dim' : ''}`}
-                    style={{ left: `${(flag.bucket + 0.5) / n * 100}%`, ['--lc-inc-flag' as string]: FLAG_POLE_COLOR[flag.kinds[0].kind] }}
+                    className={`lc-inc-flag${hoverMinute === flag.bucket || flagTipTarget?.flag.bucket === flag.bucket ? ' is-hover' : ''}${activeFlag ? ' is-active' : ''}${flagDim(flag) ? ' is-dim' : ''}`}
+                    style={{ left: `${((flag.bucket + 0.5) / n) * 100}%`, ['--lc-inc-flag' as string]: flag.kinds[0].color }}
                   >
                     <button
                       type="button"
                       className="lc-inc-flag-head"
                       aria-label={flagTitleOf(flag)}
                       aria-pressed={activeFlag}
-                      title={flagTitleOf(flag)}
-                      onPointerEnter={() => { setHoverMinute(flag.bucket); props.onHoverAgent(flag.primaryAgent) }}
-                      onPointerLeave={() => { setHoverMinute(null); props.onHoverAgent(null) }}
-                      onFocus={() => { setHoverMinute(flag.bucket); props.onHoverAgent(flag.primaryAgent) }}
-                      onBlur={() => { setHoverMinute(null); props.onHoverAgent(null) }}
-                      onClick={() => { pickFlag(flag) }}
+                      aria-describedby={flagTipTarget?.flag.bucket === flag.bucket ? flagTipId : undefined}
+                      onPointerEnter={event => {
+                        setHoverFlag({ bucket: flag.bucket, el: event.currentTarget })
+                      }}
+                      onPointerLeave={() => {
+                        setHoverFlag(null)
+                      }}
+                      onFocus={event => {
+                        setFocusFlag({ bucket: flag.bucket, el: event.currentTarget })
+                      }}
+                      onBlur={() => {
+                        setFocusFlag(null)
+                      }}
+                      onClick={() => {
+                        setFocusFlag(null)
+                        pickFlag(flag)
+                      }}
                     >
                       <span className="lc-inc-flag-glyphs">
                         {flag.kinds.map(item => (
-                          <span key={item.kind} className={`lc-inc-flag-glyph is-${item.kind}`} aria-hidden="true">
+                          <span
+                            key={item.kind}
+                            className={`lc-inc-flag-glyph is-${item.kind}${item.tone !== null ? ` is-tone-${item.tone}` : ''}`}
+                            style={{ ['--lc-inc-kind' as string]: item.color }}
+                            aria-hidden="true"
+                          >
                             {item.count > 1 ? <span className="lc-inc-flag-count">{item.count}</span> : null}
                           </span>
                         ))}
@@ -498,14 +534,30 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
             </div>
             {effectiveMinute !== null ? (
               <>
-                <div className="lc-inc-cursor" style={{ left: `${(effectiveMinute + 0.5) / n * 100}%` }} />
-                <div className="lc-inc-tip" style={{ left: `clamp(78px, ${(effectiveMinute + 0.5) / n * 100}%, calc(100% - 78px))` }} role="status">
-                  <b>{model.bucketLabels[effectiveMinute]}–{model.bucketEndLabels[effectiveMinute]}</b>
-                  <span>+{fmt(minuteTotal)}</span>
-                  {pinnedOnly ? <em>{t('fleet.increment.pinned')}</em> : null}
-                  {activeLabel === '' ? null : <span className="lc-inc-tip-event">{activeLabel}</span>}
-                </div>
+                <div className="lc-inc-cursor" style={{ left: `${((effectiveMinute + 0.5) / n) * 100}%` }} />
+                {flagTipTarget === null ? (
+                  <div className="lc-inc-tip" style={{ left: `clamp(78px, ${((effectiveMinute + 0.5) / n) * 100}%, calc(100% - 78px))` }} role="status">
+                    <b>
+                      {model.bucketLabels[effectiveMinute]}–{model.bucketEndLabels[effectiveMinute]}
+                    </b>
+                    <span>+{fmt(minuteTotal)}</span>
+                    {pinnedOnly ? <em>{t('fleet.increment.pinned')}</em> : null}
+                    {activeLabel === '' ? null : <span className="lc-inc-tip-event">{activeLabel}</span>}
+                  </div>
+                ) : null}
               </>
+            ) : null}
+            {flagTipTarget !== null ? (
+              <PulseIncrementFlagTip
+                id={flagTipId}
+                anchor={flagTipTarget.anchor}
+                flag={flagTipTarget.flag}
+                range={`${model.bucketLabels[flagTipTarget.flag.bucket]}–${model.bucketEndLabels[flagTipTarget.flag.bucket]}`}
+                agentOf={props.agentOf}
+                selectedEventKey={props.selectedEventKey}
+                selectedDelegationKey={props.selectedDelegationKey}
+                t={t}
+              />
             ) : null}
           </div>
         </div>
@@ -525,7 +577,7 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
             </span>
           </div>
           <div className="lc-inc-side-total">
-            <b>{usageMode ? usageTotal > 0 ? fmt(usageTotal) : '—' : `+${fmt(minuteTotal)}`}</b>
+            <b>{usageMode ? (usageTotal > 0 ? fmt(usageTotal) : '—') : `+${fmt(minuteTotal)}`}</b>
             <small>{effectiveMinute === null ? t('fleet.increment.captionFull') : t(rangeKeys.caption)}</small>
           </div>
         </div>
@@ -536,7 +588,7 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
             const hovered = hoveredAgent === agent.id
             const dim = rowDim(agent.id)
             const top = index === topIndex
-            const display = value > 0 ? usageMode ? fmt(value) : `+${fmt(value)}` : '—'
+            const display = value > 0 ? (usageMode ? fmt(value) : `+${fmt(value)}`) : '—'
             const style = { ['--lc-inc-hue' as string]: agent.hue } as CSSProperties
             return (
               <button
@@ -545,18 +597,27 @@ function IncrementBody(props: PulseIncrementProps & { model: PulseIncrementModel
                 className={`lc-inc-row${selected ? ' is-selected' : ''}${hovered ? ' is-hover' : ''}${dim ? ' is-dim' : ''}${value === 0 ? ' is-zero' : ''}${top ? ' is-top' : ''}`}
                 style={style}
                 aria-pressed={selected}
-                onClick={() => { props.onSelectAgent(agent.id) }}
-                onPointerEnter={() => { props.onHoverAgent(agent.id) }}
-                onPointerLeave={() => { props.onHoverAgent(null) }}
+                onClick={() => {
+                  props.onSelectAgent(agent.id)
+                }}
+                onPointerEnter={() => {
+                  props.onHoverAgent(agent.id)
+                }}
+                onPointerLeave={() => {
+                  props.onHoverAgent(null)
+                }}
               >
                 <i className="lc-inc-dot" />
-                <span className="lc-inc-row-name" title={agent.name}>{agent.name}</span>
-                <span className="lc-inc-track"><i className="lc-inc-fill" style={{ width: `${value > 0 ? Math.max(3, value / maxValue * 100) : 0}%` }} /></span>
+                <span className="lc-inc-row-name" title={agent.name}>
+                  {agent.name}
+                </span>
+                <span className="lc-inc-track">
+                  <i className="lc-inc-fill" style={{ width: `${value > 0 ? Math.max(3, (value / maxValue) * 100) : 0}%` }} />
+                </span>
                 <b className="lc-inc-value">{display}</b>
               </button>
             )
           })}
-          {solo ? <div className="lc-inc-solo-note">{t('fleet.increment.soloNote')}</div> : null}
         </div>
       </aside>
     </section>

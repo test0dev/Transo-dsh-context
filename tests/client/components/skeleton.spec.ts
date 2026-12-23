@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import assert from 'node:assert/strict'
-import { describe, test } from 'vitest'
 import { createElement as h } from 'react'
+import { describe, test } from 'vitest'
 import { LoadingLane, SkeletonBar, SkeletonPlot, SkeletonRows } from '../../../src/client/components/skeleton'
 import { assertElementAttribute, assertElementCount, mount, query } from '../helpers/kit'
 

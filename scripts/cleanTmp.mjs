@@ -13,14 +13,15 @@ const aliveState = name => {
 }
 
 mkdirSync(tmpPath, { recursive: true })
-let removed = 0
+const targets = []
 const kept = []
 for (const entry of readdirSync(tmpPath)) {
-  if (stateNames.has(entry) && aliveState(entry)) {
-    kept.push(entry)
-    continue
-  }
-  rmSync(join(tmpPath, entry), { recursive: true, force: true })
-  removed += 1
+  if (stateNames.has(entry) && aliveState(entry)) kept.push(entry)
+  else targets.push(entry)
 }
-console.log(`removed ${removed} entries from .tmp; kept ${kept.join(', ') || 'none'}`)
+for (const entry of targets) console.log(`.tmp/${entry}`)
+for (const entry of targets) {
+  rmSync(join(tmpPath, entry), { recursive: true, force: true })
+}
+console.log(`Removed ${targets.length} entries from .tmp`)
+console.log(`Kept ${kept.join(', ') || 'none'}`)

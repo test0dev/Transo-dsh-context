@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
-import { afterEach, describe, test, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, test, vi } from 'vitest'
+import { makeColdReadGate } from '../../src/host/coldRead'
 import { historyBounds, RECENT_STEP_ROWS, recentBounds, resolveBounds } from '../../src/host/config'
 import { DetailShadow, foldLog } from '../../src/host/detailShadow'
-import { buildTimelineDetail } from '../../src/host/foldWire'
 import type { TimelineEvent } from '../../src/host/fold'
 import { stateBytesOf, type TimelineState } from '../../src/host/foldState'
+import { buildTimelineDetail } from '../../src/host/foldWire'
+import { fakeCtx } from './helpers/ctx'
 import { assistantMessage, header, userMessage } from './helpers/events'
 import { driveTimeline } from './helpers/projection'
-import { fakeCtx } from './helpers/ctx'
 
 const BOUNDS = resolveBounds({})
 
@@ -35,15 +36,8 @@ function gate(admit = true): { admit: <T>(read: () => Promise<T>) => Promise<T |
   }
 }
 
-async function shadowSeed(
-  harness: CtxHarness,
-  bounds: typeof BOUNDS,
-  gate2: { admit: <T>(read: () => Promise<T>) => Promise<T | undefined> },
-  events: TimelineEvent[],
-): Promise<TimelineState | null> {
-  const shadow = new DetailShadow(harness.ctx, bounds, gate2, () => (_id, _options) => 
-    Promise.resolve({ events, [Symbol.dispose]: () => {} }),
-  )
+async function shadowSeed(harness: CtxHarness, bounds: typeof BOUNDS, gate2: { admit: <T>(read: () => Promise<T>) => Promise<T | undefined> }, events: TimelineEvent[]): Promise<TimelineState | null> {
+  const shadow = new DetailShadow(harness.ctx, bounds, gate2, () => (_id, _options) => Promise.resolve({ events, [Symbol.dispose]: () => {} }))
   return shadow.stateOf('s1')
 }
 
@@ -65,9 +59,7 @@ function log(seqBase: number, count: number): TimelineEvent[] {
   const events: TimelineEvent[] = [header(seqBase, { model: 'm', provider: 'p' })]
   for (let i = 1; i <= count; i++) {
     const seq = seqBase + i
-    events.push(i % 2 === 0
-      ? userMessage(seq, [{ type: 'text', text: `q${seq}` }], { kind: 'user' })
-      : assistantMessage(seq, { turn: i, step: i, usage: { inputTokens: 10, outputTokens: 5 } }))
+    events.push(i % 2 === 0 ? userMessage(seq, [{ type: 'text', text: `q${seq}` }], { kind: 'user' }) : assistantMessage(seq, { turn: i, step: i, usage: { inputTokens: 10, outputTokens: 5 } }))
   }
   return events
 }
@@ -110,15 +102,20 @@ describe('DetailShadow', () => {
     })
     const events = log(1, 2)
     const live = log(4, 1)[1]
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, {
-      admit: async <T>(read: () => Promise<T>): Promise<T> => {
-        await blocked
-        return read()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          await blocked
+          return read()
+        },
       },
-    }, () => (id, options) => {
-      reads.count++
-      return observeOf(events, reads)(id, options)
-    })
+      () => (id, options) => {
+        reads.count++
+        return observeOf(events, reads)(id, options)
+      },
+    )
     const pending = shadow.stateOf('s1')
     harness.emit('session/event', { id: 's1' }, live)
     release!()
@@ -136,15 +133,19 @@ describe('DetailShadow', () => {
     const blocked = new Promise<void>(resolve => {
       release = resolve
     })
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, {
-      admit: async <T>(read: () => Promise<T>): Promise<T> => {
-        await blocked
-        return read()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          await blocked
+          return read()
+        },
       },
-    }, () => observeOf(log(1, 1), reads, disposed))
+      () => observeOf(log(1, 1), reads, disposed),
+    )
     const pending = shadow.stateOf('s1')
-    for (let i = 0; i < 600; i++)
-      harness.emit('session/event', { id: 's1' }, log(1, 1)[1])
+    for (let i = 0; i < 600; i++) harness.emit('session/event', { id: 's1' }, log(1, 1)[1])
     release!()
     const state = await pending
     assert.equal(state, null, 'the flooded entry dropped; the seed aborted')
@@ -186,13 +187,17 @@ describe('DetailShadow', () => {
     const harness = ctxOf()
     const disposed = { count: 0 }
     const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => async () => ({
-      get events(): readonly TimelineEvent[] { throw new Error('log read failed') },
-      [Symbol.dispose]: () => { disposed.count++ },
+      get events(): readonly TimelineEvent[] {
+        throw new Error('log read failed')
+      },
+      [Symbol.dispose]: () => {
+        disposed.count++
+      },
     }))
     await assert.rejects(shadow.stateOf('s1'), /log read failed/)
     assert.equal(disposed.count, 1, 'the finally disposes the failed seed lease')
     const retried = new DetailShadow(harness.ctx, BOUNDS, gate(), () => observeOf(log(1, 1), { count: 0 }, disposed))
-    assert.ok(await retried.stateOf('s1') !== null, 'a fresh shadow seeds after the failure')
+    assert.ok((await retried.stateOf('s1')) !== null, 'a fresh shadow seeds after the failure')
     assert.equal(disposed.count, 2, 'the retried lease disposes once on success')
   })
 
@@ -209,9 +214,7 @@ describe('DetailShadow', () => {
     const harness = ctxOf()
     const events: TimelineEvent[] = []
     for (let seq = 1; seq <= 1_200; seq++) {
-      events.push(seq % 2 === 0
-        ? userMessage(seq, [{ type: 'text', text: `q${seq}` }], { kind: 'user' })
-        : assistantMessage(seq, { turn: seq, step: seq, usage: { inputTokens: 1, outputTokens: 1 } }))
+      events.push(seq % 2 === 0 ? userMessage(seq, [{ type: 'text', text: `q${seq}` }], { kind: 'user' }) : assistantMessage(seq, { turn: seq, step: seq, usage: { inputTokens: 1, outputTokens: 1 } }))
     }
     events.splice(50, 0, { seq: 50.5 } as TimelineEvent, 'junk' as unknown as TimelineEvent, { type: 'user/message', seq: 'x' } as unknown as TimelineEvent)
     const slowGate = {
@@ -235,15 +238,20 @@ describe('DetailShadow', () => {
       release = resolve
     })
     const events = log(1, 2)
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, {
-      admit: async <T>(read: () => Promise<T>): Promise<T> => {
-        await blocked
-        return read()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          await blocked
+          return read()
+        },
       },
-    }, () => (id, options) => {
-      reads.count++
-      return observeOf(events, reads)(id, options)
-    })
+      () => (id, options) => {
+        reads.count++
+        return observeOf(events, reads)(id, options)
+      },
+    )
     const pending = shadow.stateOf('s1')
     harness.emit('session/event', { nope: true }, log(4, 1)[1])
     harness.emit('session/disposed', { nope: true })
@@ -260,17 +268,34 @@ describe('DetailShadow', () => {
   test('a session disposed mid-seed aborts at the next yield and still disposes its lease once', async () => {
     const harness = ctxOf()
     const disposed = { count: 0 }
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => (_id, _options) => 
-      Promise.resolve({
-        events: log(1, 3_200),
-        [Symbol.dispose]: () => { disposed.count++ },
-      }),
+    let emitted = false
+    const events = log(1, 3_200)
+    const trigger = new Proxy(events[150], {
+      get(target, prop, receiver) {
+        if (!emitted) {
+          emitted = true
+          harness.emit('session/disposed', { id: 's1' })
+        }
+        return Reflect.get(target, prop, receiver) as unknown
+      },
+    })
+    events[150] = trigger
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      gate(),
+      () => (_id, _options) =>
+        Promise.resolve({
+          events,
+          [Symbol.dispose]: () => {
+            disposed.count++
+          },
+        }),
     )
     const pending = shadow.stateOf('s1')
-    await new Promise(resolve => setTimeout(resolve, 20))
-    harness.emit('session/disposed', { id: 's1' })
     assert.equal(await pending, null, 'the seed aborts once the entry is gone')
     assert.equal(disposed.count, 1, 'the aborted seed still disposes the observation lease once')
+    harness.dispose()
   })
 
   test('evicting while entries seed caps the retained states', async () => {
@@ -279,17 +304,22 @@ describe('DetailShadow', () => {
     const blocked = new Promise<void>(resolve => {
       release = resolve
     })
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, {
-      admit: async <T>(read: () => Promise<T>): Promise<T> => {
-        await blocked
-        return read()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          await blocked
+          return read()
+        },
       },
-    }, () => observeOf(log(1, 1)))
+      () => observeOf(log(1, 1)),
+    )
     const pendings = []
     for (let i = 0; i < 10; i++) pendings.push(shadow.stateOf(`s${i}`))
     release!()
     let alive = 0
-    for (const p of pendings) if (await p !== null) alive++
+    for (const p of pendings) if ((await p) !== null) alive++
     assert.equal(alive, 8)
   })
 
@@ -301,13 +331,16 @@ describe('DetailShadow', () => {
     })
     const events = log(1, 3)
     const fresh = log(4, 1)[1]
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, {
-      admit: async <T>(read: () => Promise<T>): Promise<T> => {
-        await blocked
-        return read()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          await blocked
+          return read()
+        },
       },
-    }, () => (id, options) => 
-      observeOf(events)(id, options),
+      () => (id, options) => observeOf(events)(id, options),
     )
     const pending = shadow.stateOf('s1')
     harness.emit('session/event', { id: 's1' }, events[1])
@@ -322,7 +355,14 @@ describe('DetailShadow', () => {
   test('observeFaceOf wraps a real face and refuses a faceless query', async () => {
     const { observeFaceOf } = await import('../../src/host/detailShadow')
     const called: string[] = []
-    const wrapped = observeFaceOf({ get: () => ({ observeSession: (id: string) => { called.push(id); return Promise.resolve({}) } }) } as never)
+    const wrapped = observeFaceOf({
+      get: () => ({
+        observeSession: (id: string) => {
+          called.push(id)
+          return Promise.resolve({})
+        },
+      }),
+    } as never)
     assert.ok(wrapped !== undefined)
     await wrapped('s9', {})
     assert.deepEqual(called, ['s9'])
@@ -375,13 +415,20 @@ describe('DetailShadow', () => {
       userMessage(2, [{ type: 'text', text: 'hi' }], { kind: 'user' }),
       assistantMessage(3, { turn: 1, step: 0, usage: { inputTokens: 10, outputTokens: 5 } }),
     ]
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => (_id, _options) => {
-      reads++
-      return Promise.resolve({ events, [Symbol.dispose]: () => {} })
-    }, 0, 1)
-    assert.ok(await shadow.stateOf('s1') !== null)
-    assert.ok(await shadow.stateOf('s2') !== null)
-    assert.ok(await shadow.stateOf('s1') !== null)
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      gate(),
+      () => (_id, _options) => {
+        reads++
+        return Promise.resolve({ events, [Symbol.dispose]: () => {} })
+      },
+      0,
+      1,
+    )
+    assert.ok((await shadow.stateOf('s1')) !== null)
+    assert.ok((await shadow.stateOf('s2')) !== null)
+    assert.ok((await shadow.stateOf('s1')) !== null)
     assert.equal(reads, 3)
     harness.dispose()
   })
@@ -394,6 +441,173 @@ describe('detail shadow idle sweep', () => {
     assert.equal(await shadow.stateOf('s1'), null)
     await new Promise(resolve => setTimeout(resolve, 20))
     assert.equal(await shadow.stateOf('s1'), null)
+    harness.dispose()
+  })
+})
+
+describe('DetailShadow admission and slice budget', () => {
+  test('real cold-read admission serializes whole seed folds instead of overlapping them', async () => {
+    const harness = ctxOf()
+    const realGate = makeColdReadGate()
+    const order: string[] = []
+    const openCounts: number[] = []
+    let open = 0
+    const events = log(1, 3_000)
+    const shadow = new DetailShadow(harness.ctx, BOUNDS, realGate, () => (id: string) => {
+      open++
+      openCounts.push(open)
+      order.push(`observe:${id}`)
+      return Promise.resolve({
+        events,
+        [Symbol.dispose]: () => {
+          open--
+          order.push(`dispose:${id}`)
+        },
+      })
+    })
+    const states = await Promise.all(['s1', 's2', 's3'].map(id => shadow.stateOf(id)))
+    assert.ok(states.every(state => state !== null))
+    assert.deepEqual(order, ['observe:s1', 'dispose:s1', 'observe:s2', 'dispose:s2', 'observe:s3', 'dispose:s3'])
+    assert.deepEqual(openCounts, [1, 1, 1], 'at most one observation lease is held by a seed fold at a time')
+    harness.dispose()
+  })
+
+  test('foldLog yields by elapsed slice budget instead of a fixed thousand-event count', async () => {
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    let clock = 0
+    const clockSpy = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 0.05))
+    try {
+      const fast = await foldLog(log(1, 1_500), historyBounds(BOUNDS))
+      assert.equal(timeoutSpy.mock.calls.length, 0, 'a fast 1,500-event fold does not hit a forced 1,000-event yield')
+      assert.equal(fast.lastSeq, 1_501)
+
+      timeoutSpy.mockClear()
+      clockSpy.mockImplementation(() => (clock += 30))
+      const slowEvents = log(1, 300)
+      const slow = await foldLog(slowEvents, historyBounds(BOUNDS))
+      assert.ok(timeoutSpy.mock.calls.length >= 2, `a slow sub-1,000-event fold yields on elapsed budget: ${timeoutSpy.mock.calls.length}`)
+      assert.equal(slow.lastSeq, 301)
+      assert.equal(slow.state.requests.length, 150)
+    } finally {
+      clockSpy.mockRestore()
+      timeoutSpy.mockRestore()
+    }
+  })
+
+  test('foldLog checks abort before yielding and again after the yield', async () => {
+    let clock = 0
+    const clockSpy = vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    try {
+      const preAborted = await foldLog(log(1, 1_000), historyBounds(BOUNDS), () => true)
+      assert.equal(preAborted.lastSeq, 64, 'the pre-yield abort check stops at the first checkpoint without yielding')
+
+      clockSpy.mockImplementation(() => (clock += 25))
+      let abortChecks = 0
+      const postYieldAborted = await foldLog(log(1, 1_000), historyBounds(BOUNDS), () => ++abortChecks === 2)
+      assert.equal(abortChecks, 2, 'the fold stops on the abort check immediately after the yield')
+      assert.equal(postYieldAborted.lastSeq, 64)
+    } finally {
+      clockSpy.mockRestore()
+    }
+  })
+
+  test('a session disposed during observation still disposes its lease once and answers null', async () => {
+    const harness = ctxOf()
+    let disposals = 0
+    const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => () => {
+      harness.emit('session/disposed', { id: 's1' })
+      return Promise.resolve({
+        events: log(1, 2),
+        [Symbol.dispose]: () => {
+          disposals++
+        },
+      })
+    })
+    assert.equal(await shadow.stateOf('s1'), null)
+    assert.equal(disposals, 1)
+    harness.dispose()
+  })
+
+  test('a session disposed as the gated seed finishes never installs its stale state', async () => {
+    const harness = ctxOf()
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          const value = await read()
+          harness.emit('session/disposed', { id: 's1' })
+          return value
+        },
+      },
+      () => observeOf(log(1, 2)),
+    )
+    assert.equal(await shadow.stateOf('s1'), null)
+    harness.dispose()
+  })
+
+  test('an event committed after the gated replay before seed resolves is never dropped from the buffer', async () => {
+    const harness = ctxOf()
+    const events = log(1, 2)
+    const late = userMessage(4, [{ type: 'text', text: 'committed in the gap' }], { kind: 'user' })
+    let gatedOnce = false
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      {
+        admit: async <T>(read: () => Promise<T>): Promise<T> => {
+          const value = await read()
+          if (!gatedOnce) {
+            gatedOnce = true
+            harness.emit('session/event', { id: 's1' }, late)
+          }
+          return value
+        },
+      },
+      () => observeOf(events),
+    )
+    const state = await shadow.stateOf('s1')
+    assert.ok(state !== null)
+    const reference = buildTimelineDetail(driveTimeline([...events, late]).state, BOUNDS)
+    assert.deepStrictEqual(buildTimelineDetail(state, BOUNDS), reference, 'the event emitted after replay is applied rather than cleared')
+    harness.dispose()
+  })
+
+  test('a rejected stale seed never deletes the replacement entry that followed it', async () => {
+    const harness = ctxOf()
+    let releaseFirst: (() => void) | undefined
+    const firstGate = new Promise<void>(resolve => {
+      releaseFirst = resolve
+    })
+    let calls = 0
+    let liveDispose = 0
+    const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => () => {
+      calls++
+      if (calls === 1) {
+        return firstGate.then(() => {
+          throw new Error('stale seed failed')
+        })
+      }
+      return Promise.resolve({
+        events: log(1, 2),
+        [Symbol.dispose]: () => {
+          liveDispose++
+        },
+      })
+    })
+    const p1 = shadow.stateOf('s1')
+    const rejection = assert.rejects(p1, /stale seed failed/)
+    assert.equal(calls, 1)
+    harness.emit('session/disposed', { id: 's1' })
+    const state2 = await shadow.stateOf('s1')
+    assert.ok(state2 !== null)
+    assert.equal(calls, 2)
+    releaseFirst!()
+    await rejection
+    const again = await shadow.stateOf('s1')
+    assert.equal(again, state2, 'the live replacement entry survives the stale rejection')
+    assert.equal(calls, 2, 'no third observation is triggered')
+    assert.equal(liveDispose, 1)
     harness.dispose()
   })
 })
@@ -443,7 +657,7 @@ describe('DetailShadow watch leases', () => {
     assert.equal(await shadow.stateOf('s1'), first)
     assert.equal(reads.count, 1)
     await vi.advanceTimersByTimeAsync(10_000)
-    assert.ok(await shadow.stateOf('s1') !== null)
+    assert.ok((await shadow.stateOf('s1')) !== null)
     assert.equal(reads.count, 2)
     harness.dispose()
   })
@@ -454,10 +668,16 @@ describe('DetailShadow watch leases', () => {
     const harness = ctxOf()
     const events = log(1, 2)
     const reads: Record<string, number> = {}
-    const shadow = new DetailShadow(harness.ctx, BOUNDS, gate(), () => (id, _options) => {
-      reads[id] = (reads[id] ?? 0) + 1
-      return observeOf(events)(id, {})
-    }, 100)
+    const shadow = new DetailShadow(
+      harness.ctx,
+      BOUNDS,
+      gate(),
+      () => (id, _options) => {
+        reads[id] = (reads[id] ?? 0) + 1
+        return observeOf(events)(id, {})
+      },
+      100,
+    )
     const a = await shadow.stateOf('a')
     shadow.watch('a', 100)
     await vi.advanceTimersByTimeAsync(80)
@@ -471,7 +691,7 @@ describe('DetailShadow watch leases', () => {
     assert.equal(reads.b, 1, 'a later entry keeps its own expiry when an older one is swept')
     assert.equal(reads.a, 1)
     await vi.advanceTimersByTimeAsync(60)
-    assert.ok(await shadow.stateOf('a') !== null)
+    assert.ok((await shadow.stateOf('a')) !== null)
     assert.equal(reads.a, 2, 'expired watched entries reseed independently')
     harness.dispose()
   })

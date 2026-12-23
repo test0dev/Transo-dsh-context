@@ -1,11 +1,11 @@
+import { WIRE_BYTES, textBytes } from '../shared/bytes'
 import type { ContextEventRecord, ContextTimeline, ContextTimelineDetail, FileOpRecord, HistoryRow, RequestRecord, SurfaceNode, TimingSpan } from '../shared/types'
+import { makeDetailFetcher, makeFactsFetchers, type CoreFetcher, type CoreRead, type FactPart, type FactWindow, type FactsFetchers, type StoreFetcher } from './detailFetcher'
+import { CANCELLED, loadAllHistory, loadHistoryTailIndex, loadTailHistory, readHistoryPage, type HistoryPagingOptions, type HistoryRows, type HistoryTailRows } from './historyPaging'
 import { subscribeInvalidations } from './invalidation'
 import { makeRetentionCache } from './retention'
 import { RouteError } from './route'
-import { makeDetailFetcher, makeFactsFetchers, type CoreFetcher, type CoreRead, type FactPart, type FactWindow, type FactsFetchers, type StoreFetcher } from './detailFetcher'
 import type { FactsRead, HistoryFetcher } from './timelineWire'
-import { CANCELLED, HISTORY_PAGE_MAX, loadAllHistory, loadHistoryTailIndex, loadTailHistory, readHistoryPage, type HistoryPagingOptions, type HistoryRows, type HistoryTailRows } from './historyPaging'
-import { WIRE_BYTES, textBytes } from '../shared/bytes'
 
 export { deltaOf, detailOf, factsOf, historyOf } from './timelineWire'
 export type { DeltaFetcher, FactsRead, HistoryCursor, HistoryFetcher } from './timelineWire'
@@ -29,6 +29,8 @@ const CATCH_UP_MS = 1_000
 
 const PART_RETRY_MS = 1_000
 
+const STALE_RETRY_MS = 50
+
 const PART_RETRY_LIMIT = 3
 
 const HISTORY_RETRY_LIMIT = 3
@@ -38,16 +40,22 @@ type CollectionPart = 'nodes' | 'archive' | 'files' | 'spans'
 type CollectionState = 'loading' | 'ready' | 'failed'
 
 function emptyDetail(rev: number, head?: ContextTimeline, requests?: RequestRecord[]): ContextTimelineDetail {
-  return { rev, ...head === undefined ? {} : { head }, requests: requests ?? [], events: [], nodes: [], droppedNodes: 0, archive: [] }
+  return { rev, ...(head === undefined ? {} : { head }), requests: requests ?? [], events: [], nodes: [], droppedNodes: 0, archive: [] }
 }
 
 function seriesHasBreakdown(series: readonly RequestRecord[]): boolean {
   return series.every(request => typeof request.system === 'number' || typeof request.assistant === 'number' || typeof request.tool === 'number')
 }
 
+function sameDetailFields(a: ContextTimelineDetail, b: ContextTimelineDetail): boolean {
+  const keys = Object.keys(a) as (keyof ContextTimelineDetail)[]
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && Object.is(a[key], b[key]))
+}
+
 function sameWindow(a: FactWindow, b: FactWindow): boolean {
-  return a.requestsTail === b.requestsTail && a.nodesTail === b.nodesTail && a.eventsTail === b.eventsTail
-    && a.filesTail === b.filesTail && a.commandsTail === b.commandsTail && a.spansTail === b.spansTail
+  return (
+    a.requestsTail === b.requestsTail && a.nodesTail === b.nodesTail && a.eventsTail === b.eventsTail && a.filesTail === b.filesTail && a.commandsTail === b.commandsTail && a.spansTail === b.spansTail
+  )
 }
 
 function carriedDetail(prev: ContextTimelineDetail, facts: FactsRead): ContextTimelineDetail {
@@ -55,9 +63,7 @@ function carriedDetail(prev: ContextTimelineDetail, facts: FactsRead): ContextTi
 }
 
 function detailFromFacts(facts: FactsRead, prev: ContextTimelineDetail | null): ContextTimelineDetail {
-  const base = prev === null
-    ? emptyDetail(facts.rev, facts.parts.head, facts.parts.series ?? facts.parts.requests)
-    : carriedDetail(prev, facts)
+  const base = prev === null ? emptyDetail(facts.rev, facts.parts.head, facts.parts.series ?? facts.parts.requests) : carriedDetail(prev, facts)
   return mergeFactsInto(base, facts)
 }
 
@@ -95,25 +101,15 @@ function mergeFactsInto(detail: ContextTimelineDetail, facts: FactsRead): Contex
   const parts = facts.parts
   const next: ContextTimelineDetail = {
     ...detail,
-    ...parts.requests === undefined ? {} : { requests: parts.requests },
-    ...parts.systemArchive === undefined ? {} : { systemArchive: parts.systemArchive },
-    ...parts.events === undefined ? {} : { events: parts.events },
-    ...parts.nodes === undefined
+    ...(parts.requests === undefined ? {} : { requests: parts.requests }),
+    ...(parts.systemArchive === undefined ? {} : { systemArchive: parts.systemArchive }),
+    ...(parts.events === undefined ? {} : { events: parts.events }),
+    ...(parts.nodes === undefined
       ? {}
-      : {
-        nodes: parts.nodes.nodes,
-        droppedNodes: parts.nodes.droppedNodes,
-        archive: parts.nodes.archive,
-        surfaceFloor: parts.nodes.surfaceFloor,
-        archiveFloor: parts.nodes.archiveFloor,
-      },
-    ...parts.files === undefined
-      ? {}
-      : { fileOps: parts.files.fileOps, fileOpsFloor: parts.files.fileOpsFloor },
-    ...parts.commands === undefined
-      ? {}
-      : { commands: parts.commands.commands, commandsFloor: parts.commands.commandsFloor, commandStats: parts.commands.commandStats },
-    ...parts.spans === undefined ? {} : { spans: parts.spans },
+      : { nodes: parts.nodes.nodes, droppedNodes: parts.nodes.droppedNodes, archive: parts.nodes.archive, surfaceFloor: parts.nodes.surfaceFloor, archiveFloor: parts.nodes.archiveFloor }),
+    ...(parts.files === undefined ? {} : { fileOps: parts.files.fileOps, fileOpsFloor: parts.files.fileOpsFloor }),
+    ...(parts.commands === undefined ? {} : { commands: parts.commands.commands, commandsFloor: parts.commands.commandsFloor, commandStats: parts.commands.commandStats }),
+    ...(parts.spans === undefined ? {} : { spans: parts.spans }),
   }
   return next
 }
@@ -144,6 +140,8 @@ export class DetailStore {
   private readonly listeners = new Set<() => void>()
   private snap: DetailSnap = EMPTY_SNAP
   private historyState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle'
+  private historyTask: Promise<void> | null = null
+  private historyEpoch = 0
   private historyRev = -1
   private historyTimer: ReturnType<typeof setTimeout> | null = null
   private historyFailures = 0
@@ -171,60 +169,79 @@ export class DetailStore {
     const facts = this.facts
     const current = this.detail
     if (this.factsUnavailable || facts?.history === undefined || current === null || this.acceptedRev < 0) return
-    if (this.historyState === 'loading') return
+    if (this.historyTask !== null) return
     if (this.historyState === 'ready' && this.historyRev === this.acceptedRev) return
     const refresh = this.historyState === 'ready'
     if (!refresh) this.historyState = 'loading'
-    void this.loadHistory(facts.history, this.generation, this.acceptedRev, refresh, current)
+    const generation = this.generation
+    const epoch = this.historyEpoch
+    const task = this.loadHistory(facts.history, generation, epoch, this.acceptedRev, refresh, current).then(() => {
+      if (this.historyTask !== task) return
+      this.historyTask = null
+    })
+    this.historyTask = task
   }
 
-  private async loadHistory(
-    history: HistoryFetcher,
-    generation: number,
-    rev: number,
-    refresh: boolean,
-    current: ContextTimelineDetail,
-  ): Promise<void> {
-    const options = { rev, cancelled: () => this.parked || generation !== this.generation }
+  private async loadHistory(history: HistoryFetcher, generation: number, epoch: number, rev: number, refresh: boolean, current: ContextTimelineDetail): Promise<void> {
+    const options = { rev, cancelled: () => this.parked || generation !== this.generation || epoch !== this.historyEpoch }
+    let sawRevMismatch = false
+    let sawNullPage = false
+    const mismatchOnly = (): boolean => sawRevMismatch && !sawNullPage
+    const initialCancelled = (): void => {
+      if (this.historyState === 'loading') this.historyState = 'idle'
+    }
+    const initialFailed = (): void => {
+      if (mismatchOnly()) {
+        initialCancelled()
+        this.scheduleStaleRetry()
+      } else this.failHistory()
+    }
+    const tracked: HistoryFetcher = async (part, cursor, limit) => {
+      const page = await history(part, cursor, limit)
+      if (page === null) sawNullPage = true
+      else if (page.rev !== rev) sawRevMismatch = true
+      return page
+    }
     try {
       if (refresh) {
         const [requests, events] = await Promise.all([
-          loadTailHistory<RequestRecord>(history, 'requests', current.requests, options),
-          loadTailHistory<ContextEventRecord>(history, 'events', current.events, options),
+          loadTailHistory<RequestRecord>(tracked, 'requests', current.requests, options),
+          loadTailHistory<ContextEventRecord>(tracked, 'events', current.events, options),
         ])
-        if (generation !== this.generation || requests === CANCELLED || events === CANCELLED) return
+        if (this.detail === null || generation !== this.generation || this.parked || requests === CANCELLED || events === CANCELLED) return
         if (requests === null || events === null) {
-          this.scheduleHistoryRetry()
+          if (mismatchOnly()) this.scheduleStaleRetry()
+          else this.scheduleHistoryRetry()
           return
         }
-        if (rev !== this.acceptedRev || this.detail === null) {
-          this.ensureHistory()
+        if (rev !== this.acceptedRev) {
+          this.scheduleStaleRetry()
           return
         }
         this.commitHistory({ ...this.detail, requests, events })
         return
       }
-      const requests = await loadAllHistory<RequestRecord>(history, 'requests', options)
+      const requests = await loadAllHistory<RequestRecord>(tracked, 'requests', options)
       if (requests === CANCELLED) {
-        if (this.historyState === 'loading') this.historyState = 'idle'
+        initialCancelled()
         return
       }
       if (requests === null) {
-        this.failHistory()
+        initialFailed()
         return
       }
-      const events = await loadAllHistory<ContextEventRecord>(history, 'events', options)
+      const events = await loadAllHistory<ContextEventRecord>(tracked, 'events', options)
       if (events === CANCELLED) {
-        if (this.historyState === 'loading') this.historyState = 'idle'
+        initialCancelled()
         return
       }
       if (events === null) {
-        this.failHistory()
+        initialFailed()
         return
       }
-      if (rev !== this.acceptedRev || this.detail === null) {
+      if (this.detail === null || rev !== this.acceptedRev) {
         this.historyState = 'idle'
-        this.ensureHistory()
+        this.scheduleStaleRetry()
         return
       }
       this.commitHistory({ ...this.detail, requests, events })
@@ -232,6 +249,14 @@ export class DetailStore {
       if (refresh) this.scheduleHistoryRetry()
       else this.failHistory()
     }
+  }
+
+  private scheduleStaleRetry(): void {
+    this.clearHistoryRetry()
+    this.historyTimer = setTimeout(() => {
+      this.historyTimer = null
+      this.ensureHistory()
+    }, STALE_RETRY_MS)
   }
 
   private collectionRowsOf(part: CollectionPart): HistoryRow[] | null {
@@ -271,10 +296,11 @@ export class DetailStore {
   }
 
   private refreshDetailFromFull(): void {
-    /* v8 ignore next 1 */
     if (this.detail === null) return
-    this.detail = this.withHistory(this.detail)
-    this.bytes = detailBytesOf(this.detail)
+    const next = this.withHistory(this.detail)
+    if (next === this.detail) return
+    this.detail = next
+    this.bytes = detailBytesOf(next)
     this.onResize?.()
     this.emit()
   }
@@ -321,7 +347,7 @@ export class DetailStore {
 
   private async drainCollections(history: HistoryFetcher): Promise<void> {
     while (this.pendingCollections.size > 0 && !this.parked) {
-      const part = this.pendingCollections.values().next().value as CollectionPart
+      const part = this.pendingCollections.has('archive') ? 'archive' : (this.pendingCollections.values().next().value as CollectionPart)
       this.pendingCollections.delete(part)
       await this.loadCollection(history, part)
       if (this.historyState !== 'ready' || this.detail === null) return
@@ -340,8 +366,7 @@ export class DetailStore {
       if (old !== null && state === 'ready') {
         const tail = await this.refreshCollection(history, part, old, options)
         rows = tail === 'reload' ? await loadAllHistory<HistoryRow>(history, part, options) : tail
-      } else
-        rows = await loadAllHistory<HistoryRow>(history, part, options)
+      } else rows = await loadAllHistory<HistoryRow>(history, part, options)
     } catch {
       rows = null
     }
@@ -365,15 +390,10 @@ export class DetailStore {
     this.setFullCollection(part, rows, rev)
   }
 
-  private async refreshCollection(
-    history: HistoryFetcher,
-    part: CollectionPart,
-    old: HistoryRow[],
-    options: HistoryPagingOptions,
-  ): Promise<HistoryTailRows<HistoryRow>> {
+  private async refreshCollection(history: HistoryFetcher, part: CollectionPart, old: HistoryRow[], options: HistoryPagingOptions): Promise<HistoryTailRows<HistoryRow>> {
     const rev = options.rev
     if (part === 'archive') {
-      const page = await readHistoryPage(history, part, undefined, HISTORY_PAGE_MAX, options)
+      const page = await readHistoryPage(history, part, undefined, 1, options, old.length)
       if (page === CANCELLED || page === null) return page
       this.archiveKnownRev = rev
       if (page.total !== old.length) {
@@ -398,8 +418,7 @@ export class DetailStore {
   private retryCollections(): void {
     for (const part of ['archive', 'nodes', 'files', 'spans'] as const) {
       const state = this.collectionStates.get(part)
-      if (state === 'failed' || state === 'ready' && this.collectionRevs.get(part) !== this.acceptedRev)
-        this.pendingCollections.add(part)
+      if (state === 'failed' || (state === 'ready' && this.collectionRevs.get(part) !== this.acceptedRev)) this.pendingCollections.add(part)
     }
     this.runCollectionQueue()
   }
@@ -414,8 +433,7 @@ export class DetailStore {
   private queueCollectionRefresh(): void {
     this.archiveKnownRev = -1
     this.archiveChangedAt = -1
-    for (const part of ['archive', 'nodes', 'files', 'spans'] as const)
-      if (this.collectionRevs.has(part) || this.collectionStates.get(part) === 'failed') this.pendingCollections.add(part)
+    for (const part of ['archive', 'nodes', 'files', 'spans'] as const) if (this.collectionRevs.has(part) || this.collectionStates.get(part) === 'failed') this.pendingCollections.add(part)
     this.runCollectionQueue()
   }
 
@@ -428,10 +446,13 @@ export class DetailStore {
     if (!this.active || this.historyTimer !== null) return
     this.historyFailures += 1
     if (this.historyFailures > HISTORY_RETRY_LIMIT) return
-    this.historyTimer = setTimeout(() => {
-      this.historyTimer = null
-      this.ensureHistory()
-    }, PART_RETRY_MS * 2 ** (this.historyFailures - 1))
+    this.historyTimer = setTimeout(
+      () => {
+        this.historyTimer = null
+        this.ensureHistory()
+      },
+      PART_RETRY_MS * 2 ** (this.historyFailures - 1),
+    )
   }
 
   private clearHistoryRetry(): void {
@@ -442,20 +463,22 @@ export class DetailStore {
   }
 
   private commitHistory(detail: ContextTimelineDetail): void {
-    this.detail = detail
+    const prev = this.detail
+    const next = this.withHistory(detail, false)
+    this.detail = next
     this.historyState = 'ready'
     this.historyRev = this.acceptedRev
     this.historyFailures = 0
     this.clearHistoryRetry()
-    this.detail = this.withHistory(detail)
-    this.bytes = detailBytesOf(this.detail)
     this.queueCollectionRefresh()
+    if (next === prev) return
+    this.bytes = detailBytesOf(next)
     this.emit()
   }
 
-  private withHistory(detail: ContextTimelineDetail): ContextTimelineDetail {
+  private withHistory(detail: ContextTimelineDetail, preferCurrentHistory = true): ContextTimelineDetail {
     const next: ContextTimelineDetail = { ...detail }
-    if (this.historyState === 'ready' && this.detail !== null) {
+    if (preferCurrentHistory && this.historyState === 'ready' && this.detail !== null) {
       next.requests = this.detail.requests
       next.events = this.detail.events
     }
@@ -473,7 +496,7 @@ export class DetailStore {
       delete next.fileOpsFloor
     }
     if (this.fullSpans !== null) next.spans = this.fullSpans
-    return next
+    return this.detail !== null && sameDetailFields(next, this.detail) ? this.detail : next
   }
 
   private get facts(): FactsFetchers | undefined {
@@ -495,7 +518,7 @@ export class DetailStore {
     this.fetchWantedParts()
   }
 
-  readonly subscribe = (fn: () => void): () => void => {
+  readonly subscribe = (fn: () => void): (() => void) => {
     this.listeners.add(fn)
     if (this.parked) {
       this.parked = false
@@ -596,6 +619,8 @@ export class DetailStore {
     this.inflightParts.clear()
     this.clearHistoryRetry()
     this.clearCollectionRetry()
+    this.historyTask = null
+    this.historyEpoch++
     this.pendingCollections.clear()
     this.collectionStates.clear()
     this.collectionRevs.clear()
@@ -633,6 +658,8 @@ export class DetailStore {
 
   private park(): void {
     this.parked = true
+    this.historyTask = null
+    this.historyEpoch++
     this.clearCatchUp()
     this.clearPartRetries()
     this.clearHistoryRetry()
@@ -661,16 +688,19 @@ export class DetailStore {
       this.emit()
       return
     }
-    this.timer = setTimeout(() => {
-      this.timer = null
-      void this.fire()
-    }, this.baseDelay * 2 ** Math.min(this.failures, 3))
+    this.timer = setTimeout(
+      () => {
+        this.timer = null
+        void this.fire()
+      },
+      this.baseDelay * 2 ** Math.min(this.failures, 3),
+    )
     this.emit()
   }
 
   private fetchWantedParts(): void {
     const facts = this.facts
-    if (facts === undefined || this.detail === null || this.acceptedRev < 0 || this.factsUnavailable) return
+    if (!this.active || facts === undefined || this.detail === null || this.acceptedRev < 0 || this.factsUnavailable) return
     for (const [part, window] of this.wantedParts) {
       if (this.unavailableParts.has(part) || this.inflightParts.has(part) || this.partRev.get(part) === this.acceptedRev) continue
       void this.fetchPart(facts, part, window)
@@ -687,28 +717,33 @@ export class DetailStore {
     return legacy === undefined ? null : legacy()
   }
 
+  private async quietLegacyRead(): Promise<ContextTimelineDetail | null> {
+    try {
+      return (await this.legacyRead()) ?? null
+    } catch {
+      return null
+    }
+  }
+
+  private async legacyDetailFallback(): Promise<ContextTimelineDetail | null> {
+    const fallback = await this.quietLegacyRead()
+    return fallback === null ? null : this.withHistory(fallback)
+  }
+
   private async fetchCore(): Promise<{ detail: ContextTimelineDetail | null; disable: boolean }> {
     const facts = this.facts
     if (facts !== undefined && !this.factsUnavailable) {
-      let read: CoreRead | null = null
-      let threw = false
+      let read: CoreRead | null
       try {
         read = await facts.core()
       } catch (error: unknown) {
-        threw = true
-        if (error instanceof RouteError && error.status === 404)
-          return { detail: await this.legacyRead(), disable: true }
+        if (error instanceof RouteError && error.status === 404) return { detail: await this.legacyRead(), disable: true }
+        return { detail: await this.legacyRead(), disable: false }
       }
-      if (!threw) {
-        if (read === null) {
-          const detail = await this.legacyRead()
-          return { detail, disable: detail === null }
-        }
-        if (!('parts' in read)) return { detail: read, disable: true }
-        if ('missing' in read && read.missing?.includes('series') === true)
-          return { detail: await this.legacyRead(), disable: true }
-        return { detail: this.withHistory(detailFromFacts(read, this.detail)), disable: false }
-      }
+      if (read === null) return { detail: await this.legacyDetailFallback(), disable: false }
+      if (!('parts' in read)) return { detail: read, disable: true }
+      if ('missing' in read && read.missing?.includes('series') === true) return { detail: await this.legacyDetailFallback(), disable: false }
+      return { detail: this.withHistory(detailFromFacts(read, this.detail)), disable: false }
     }
     return { detail: await this.legacyRead(), disable: false }
   }
@@ -738,14 +773,14 @@ export class DetailStore {
         this.dropPart(part)
         return
       }
-      if (read.rev !== rev) {
-        this.wantedRev = Math.max(this.wantedRev, read.rev)
-        this.schedule()
-        return
-      }
       if (read.missing?.includes(part) === true) {
         this.unavailableParts.add(part)
         this.dropPart(part)
+        return
+      }
+      if (read.rev !== rev) {
+        this.wantedRev = Math.max(this.wantedRev, read.rev)
+        this.schedule()
         return
       }
       if (read.parts[part] === undefined) {
@@ -782,11 +817,14 @@ export class DetailStore {
       return
     }
     const delay = PART_RETRY_MS * 2 ** (failures - 1)
-    this.partRetries.set(part, setTimeout(() => {
-      this.partRetries.delete(part)
-      this.fetchWantedParts()
-      this.emit()
-    }, delay))
+    this.partRetries.set(
+      part,
+      setTimeout(() => {
+        this.partRetries.delete(part)
+        this.fetchWantedParts()
+        this.emit()
+      }, delay),
+    )
   }
 
   private clearPartRetry(part: FactPart): void {
@@ -827,7 +865,6 @@ export class DetailStore {
           this.acceptedRev = d.rev
           this.onResize?.()
           this.unavailableParts.clear()
-          this.partRev.clear()
           this.clearPartRetries()
           if (!seriesHasBreakdown(d.requests)) this.ensurePart('requests')
           this.fetchWantedParts()
@@ -877,33 +914,37 @@ export class DetailStore {
 }
 
 export function detailBytesOf(detail: ContextTimelineDetail): number {
-  let bytes = WIRE_BYTES.base
-    + detail.requests.length * WIRE_BYTES.request
-    + detail.events.length * WIRE_BYTES.event
-    + detail.nodes.length * WIRE_BYTES.node
-    + detail.archive.length * WIRE_BYTES.node
-    + (detail.systemArchive?.length ?? 0) * WIRE_BYTES.system
-    + (detail.fileOps?.length ?? 0) * WIRE_BYTES.fileOp
-    + (detail.commands?.length ?? 0) * WIRE_BYTES.command
-    + (detail.spans?.length ?? 0) * WIRE_BYTES.span
+  let bytes =
+    WIRE_BYTES.base +
+    detail.requests.length * WIRE_BYTES.request +
+    detail.events.length * WIRE_BYTES.event +
+    detail.nodes.length * WIRE_BYTES.node +
+    detail.archive.length * WIRE_BYTES.node +
+    (detail.systemArchive?.length ?? 0) * WIRE_BYTES.system +
+    (detail.fileOps?.length ?? 0) * WIRE_BYTES.fileOp +
+    (detail.commands?.length ?? 0) * WIRE_BYTES.command +
+    (detail.spans?.length ?? 0) * WIRE_BYTES.span
   for (const event of detail.events) {
     bytes += textBytes(event.name) + textBytes(event.detail) + textBytes(event.agent)
-    if (event.items !== undefined)
-      for (const item of event.items) bytes += textBytes(item)
+    if (event.items !== undefined) for (const item of event.items) bytes += textBytes(item)
   }
   return bytes
 }
 
 const stores = makeRetentionCache<string, DetailStore>('detailStores', {
   sizeOf: store => store.byteSize,
-  weightOf: store => store.hasPayload ? 1 : 0,
+  weightOf: store => (store.hasPayload ? 1 : 0),
   evictable: store => !store.active,
-  onEvict: store => { store.release() },
+  onEvict: store => {
+    store.release()
+  },
 })
 
 subscribeInvalidations(event => {
   if (event.kind !== 'pricing') return
-  stores.forEach(store => { store.refresh() })
+  stores.forEach(store => {
+    store.refresh()
+  })
 })
 
 export function detailStoreOf(sessionId: string): DetailStore {
@@ -914,10 +955,10 @@ export function detailStoreOf(sessionId: string): DetailStore {
   }
   stores.trim({ reserveWeight: 1 })
   const facts = makeFactsFetchers(sessionId)
-  const resize = (): void => { stores.reweight(sessionId) }
-  const store = facts === undefined
-    ? new DetailStore(makeDetailFetcher(sessionId), DETAIL_DEBOUNCE_MS, true, resize)
-    : new DetailStore(facts, DETAIL_DEBOUNCE_MS, true, resize)
+  const resize = (): void => {
+    stores.reweight(sessionId)
+  }
+  const store = facts === undefined ? new DetailStore(makeDetailFetcher(sessionId), DETAIL_DEBOUNCE_MS, true, resize) : new DetailStore(facts, DETAIL_DEBOUNCE_MS, true, resize)
   stores.set(sessionId, store)
   return store
 }

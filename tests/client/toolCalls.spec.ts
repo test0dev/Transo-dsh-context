@@ -12,19 +12,7 @@ function toolNode(seq: number, over: Partial<SurfaceNode> = {}): SurfaceNode {
 }
 
 function request(seq: number, turn?: number, step?: number): RequestRecord {
-  return {
-    seq,
-    time: T0 + seq * 1000,
-    total: 10,
-    system: 0,
-    tools: 0,
-    user: 0,
-    inject: 0,
-    assistant: 0,
-    tool: 0,
-    ...turn === undefined ? {} : { turn },
-    ...step === undefined ? {} : { step },
-  }
+  return { seq, time: T0 + seq * 1000, total: 10, system: 0, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, ...(turn === undefined ? {} : { turn }), ...(step === undefined ? {} : { step }) }
 }
 
 function row(seq: number, over: Partial<ToolCallRow> = {}): ToolCallRow {
@@ -42,8 +30,14 @@ describe('toolCallRowsOf', () => {
     ]
     const archive = [toolNode(20, { tool: 'grep', start: T0 + 500, time: T0 + 900, err: true, gone: 30 })]
     const rows = toolCallRowsOf(nodes, archive, [])
-    assert.deepEqual(rows.map(r => r.seq), [10, 14, 16, 18, 20])
-    assert.deepEqual(rows.map(r => r.tool), ['bash', '?', '?', 'read', 'grep'])
+    assert.deepEqual(
+      rows.map(r => r.seq),
+      [10, 14, 16, 18, 20],
+    )
+    assert.deepEqual(
+      rows.map(r => r.tool),
+      ['bash', '?', '?', 'read', 'grep'],
+    )
     assert.equal(rows[0].ms, 2000)
     assert.equal(rows[1].start, T0)
     assert.equal(rows[1].ms, undefined, 'a missing end books no duration')
@@ -87,15 +81,30 @@ describe('sortToolCallRows', () => {
   const rows = [row(1, { ms: 200 }), row(3, { ms: 300 }), row(5, { ms: undefined })]
 
   test('latest sorts newest first and step sorts oldest first without mutating the input', () => {
-    assert.deepEqual(sortToolCallRows(rows, 'latest').map(r => r.seq), [5, 3, 1])
-    assert.deepEqual(sortToolCallRows(rows, 'step').map(r => r.seq), [1, 3, 5])
-    assert.deepEqual(rows.map(r => r.seq), [1, 3, 5])
+    assert.deepEqual(
+      sortToolCallRows(rows, 'latest').map(r => r.seq),
+      [5, 3, 1],
+    )
+    assert.deepEqual(
+      sortToolCallRows(rows, 'step').map(r => r.seq),
+      [1, 3, 5],
+    )
+    assert.deepEqual(
+      rows.map(r => r.seq),
+      [1, 3, 5],
+    )
   })
 
   test('slowest puts the longest first, unknown durations last, and breaks ties by newest', () => {
-    assert.deepEqual(sortToolCallRows(rows, 'slowest').map(r => r.seq), [3, 1, 5])
+    assert.deepEqual(
+      sortToolCallRows(rows, 'slowest').map(r => r.seq),
+      [3, 1, 5],
+    )
     const tied = [row(2, { ms: 500 }), row(4, { ms: 500 })]
-    assert.deepEqual(sortToolCallRows(tied, 'slowest').map(r => r.seq), [4, 2])
+    assert.deepEqual(
+      sortToolCallRows(tied, 'slowest').map(r => r.seq),
+      [4, 2],
+    )
   })
 })
 
@@ -111,7 +120,10 @@ describe('toolCallStatsOf', () => {
       row(7, { tool: 'missing', ms: 25 }),
     ]
     const stats = toolCallStatsOf(rows)
-    assert.deepEqual(stats.map(s => s.name), ['read', 'bash', 'aaa', 'zzz', 'missing'])
+    assert.deepEqual(
+      stats.map(s => s.name),
+      ['read', 'bash', 'aaa', 'zzz', 'missing'],
+    )
     assert.deepEqual(stats[1], { name: 'bash', calls: 2, ms: 200, unknown: 0 })
     assert.deepEqual(stats[4], { name: 'missing', calls: 2, ms: 25, unknown: 1 }, 'an untimed call counts as unknown, not as time')
   })
@@ -119,11 +131,7 @@ describe('toolCallStatsOf', () => {
 
 describe('toolCallTotalsOf', () => {
   test('counts calls, known time, failures and rows without timing', () => {
-    const totals = toolCallTotalsOf([
-      row(1, { ms: 100 }),
-      row(2, { ms: undefined, err: true }),
-      row(3, { ms: 50, err: true }),
-    ])
+    const totals = toolCallTotalsOf([row(1, { ms: 100 }), row(2, { ms: undefined, err: true }), row(3, { ms: 50, err: true })])
     assert.deepEqual(totals, { calls: 3, ms: 150, failed: 2, unknown: 1 })
   })
 })

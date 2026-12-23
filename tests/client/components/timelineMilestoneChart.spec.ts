@@ -1,22 +1,36 @@
+// @vitest-environment jsdom
 import assert from 'node:assert/strict'
 import { act, createElement as h, type ReactElement } from 'react'
 import { describe, test } from 'vitest'
-import type { ContextEventRecord, RequestRecord } from '../../../src/shared/types'
-import { aggregateByTurn } from '../../../src/client/components/timelineModel'
 import { TimelineMilestoneBand } from '../../../src/client/components/timelineMilestoneBand'
 import type { MilestoneBandItem, MilestoneGroup } from '../../../src/client/components/timelineMilestones'
-import { assertElementAttribute, assertElementHasClasses, assertElementCount, assertElementExists, assertElementText, assertTextIncludesAll, textsOfElements, blur, click, focus, hover, keydown, mount, query, queryAll, settle, unhover } from '../helpers/kit'
+import { aggregateByTurn } from '../../../src/client/components/timelineModel'
+import type { ContextEventRecord, RequestRecord } from '../../../src/shared/types'
+import {
+  assertElementAttribute,
+  assertElementHasClasses,
+  assertElementCount,
+  assertElementExists,
+  assertElementText,
+  assertTextIncludesAll,
+  textsOfElements,
+  blur,
+  click,
+  focus,
+  hover,
+  keydown,
+  mount,
+  query,
+  queryAll,
+  settle,
+  unhover,
+} from '../helpers/kit'
 import { TimelineChart, kit, makeSpies, propsOf, req, scrollEvent, scrollTo, type LayoutEl } from './timelineChartHarness'
 
 const EXPANDED = 25
 
 function manyRequests(): RequestRecord[] {
-  return Array.from({ length: EXPANDED }, (_, i) => req(i + 1, {
-    turn: 1 + Math.floor(i / 5),
-    step: i % 5,
-    total: 1000 + i * 100 + (i >= 19 ? 5000 : 0),
-    activeMs: i === 9 ? 9000 : 100,
-  }))
+  return Array.from({ length: EXPANDED }, (_, i) => req(i + 1, { turn: 1 + Math.floor(i / 5), step: i % 5, total: 1000 + i * 100 + (i >= 19 ? 5000 : 0), activeMs: i === 9 ? 9000 : 100 }))
 }
 
 function allEvents(): ContextEventRecord[] {
@@ -154,6 +168,42 @@ describe('TimelineChart milestone flags', () => {
     await m.unmount()
   })
 
+  test('timeline task milestones render flags, counts, colors, rows, and click targets', async () => {
+    const reqs = Array.from({ length: 8 }, (_, i) => req(i + 1))
+    const events: ContextEventRecord[] = [
+      { seq: 2, time: 1, kind: 'timeline-tree-create', name: 'Roadmap' },
+      { seq: 4, time: 2, kind: 'timeline-task-add', count: 2, items: ['Design', 'Build'] },
+      { seq: 6, time: 3, kind: 'timeline-task-blocked', count: 1, items: ['Stuck'], detail: 'Waiting on review' },
+      { seq: 8, time: 4, kind: 'timeline-task-add', count: 1, items: ['Next'] },
+      { seq: 8, time: 5, kind: 'timeline-task-done', count: 1, items: ['Finish'], progressFrom: 0.5, progressTo: 1 },
+    ]
+    const { spies, handlers } = makeSpies()
+    const m = await mount(h(TimelineChart, propsOf(reqs, { ...handlers, events })))
+    assertElementCount(m.container, '.lc-ms', 4)
+    assertElementCount(m.container, '.lc-ms-flag', 5)
+
+    const cases: [number, string, string[], string][] = [
+      [1, 'timeline-tree-create', ['Task tree created · Roadmap'], 'var(--color-blue-500)'],
+      [3, 'timeline-task-add', ['Task added · ×2', 'Design, Build'], 'var(--color-indigo-500)'],
+      [5, 'timeline-task-blocked', ['Task blocked · Stuck', 'Waiting on review'], 'var(--dsw-alias-state-warn-primary)'],
+      [7, 'timeline-task-done', ['Task done · 50% → 100% · Finish', 'Task added · Next'], 'var(--dsw-alias-state-success-primary)'],
+    ]
+    for (const [idx, kind, rows, color] of cases) {
+      const head = headAt(m.container, idx, 'boundary')
+      await hover(head)
+      assertElementAttribute(head, '.lc-ms-flag', 'data-kind', kind)
+      assert.equal(query(head, '.lc-ms-flag').style.getPropertyValue('--lc-ms-c'), color)
+      assert.ok(query(head, '.lc-ms-flag svg') instanceof SVGElement)
+      assert.deepEqual(tipText(m.container).slice(1, -1), rows)
+      await unhover(head)
+    }
+    assertElementText(headAt(m.container, 3, 'boundary'), '.lc-ms-count', '2')
+
+    await click(headAt(m.container, 5, 'boundary'))
+    assert.deepEqual(spies.select, [6])
+    await m.unmount()
+  })
+
   test('a bar hover replaces a milestone tip, and leaving the chart clears the active mast', async () => {
     const reqs = manyRequests()
     const events = allEvents()
@@ -169,7 +219,11 @@ describe('TimelineChart milestone flags', () => {
     await hover(queryAll(m.container, '.lc-bar')[4])
     assert.ok(!query(m.container, '.lc-ms[data-target-idx="3"]').className.includes('lc-ms-active'))
     assert.equal(spies.hover.at(-1), 5)
-    assertElementText(m.container, '.lc-chart-tip', kit.t('tip.step', { t: 1, s: 4, n: 5 }) + kit.t('tip.total', { n: kit.fmt(reqs[4].total) }) + kit.t('tip.duration', { n: kit.fmtDuration(reqs[4].activeMs ?? 0) }))
+    assertElementText(
+      m.container,
+      '.lc-chart-tip',
+      kit.t('tip.step', { t: 1, s: 4, n: 5 }) + kit.t('tip.total', { n: kit.fmt(reqs[4].total) }) + kit.t('tip.duration', { n: kit.fmtDuration(reqs[4].activeMs ?? 0) }),
+    )
 
     await unhover(query(m.container, '.lc-chart'))
     assertElementCount(m.container, '.lc-chart-tip', 0)
@@ -191,7 +245,12 @@ describe('TimelineChart milestone flags', () => {
     assertElementCount(m.container, '.lc-ms', 2)
 
     await hover(headAt(m.container, 0, 'boundary'))
-    assert.deepEqual(tipText(m.container), [kit.t('tip.turn', { t: 1, n: 2 }), kit.t('timeline.ms.compaction'), `${kit.t('timeline.ms.longestTurn')} · ${kit.fmtDuration(3000)}`, kit.t('timeline.ms.open')])
+    assert.deepEqual(tipText(m.container), [
+      kit.t('tip.turn', { t: 1, n: 2 }),
+      kit.t('timeline.ms.compaction'),
+      `${kit.t('timeline.ms.longestTurn')} · ${kit.fmtDuration(3000)}`,
+      kit.t('timeline.ms.open'),
+    ])
     await unhover(headAt(m.container, 0, 'boundary'))
 
     await hover(headAt(m.container, 1, 'boundary'))
@@ -200,10 +259,7 @@ describe('TimelineChart milestone flags', () => {
   })
 
   test('turnless steps and turnless turns floor their labels at zero', async () => {
-    const step = await mount(h(TimelineChart, propsOf(
-      [req(1, { turn: undefined, step: undefined })],
-      { events: [{ seq: 1, time: 1, kind: 'compaction' }] },
-    )))
+    const step = await mount(h(TimelineChart, propsOf([req(1, { turn: undefined, step: undefined })], { events: [{ seq: 1, time: 1, kind: 'compaction' }] })))
     await hover(headAt(step.container, 0, 'boundary'))
     assert.equal(tipText(step.container)[0], kit.t('tip.step', { t: 0, s: 0, n: 1 }))
     await step.unmount()
@@ -214,10 +270,7 @@ describe('TimelineChart milestone flags', () => {
     assert.equal(tipText(single.container)[0], kit.t('tip.turn1', { t: 0 }))
     await single.unmount()
 
-    const two = aggregateByTurn([
-      req(1, { turn: undefined, total: 100, activeMs: 1000 }),
-      req(2, { turn: undefined, total: 200, activeMs: 500 }),
-    ])
+    const two = aggregateByTurn([req(1, { turn: undefined, total: 100, activeMs: 1000 }), req(2, { turn: undefined, total: 200, activeMs: 500 })])
     const pairs = await mount(h(TimelineChart, propsOf(two, { granularity: 'turn' })))
     await hover(headAt(pairs.container, 0, 'bar'))
     assert.equal(tipText(pairs.container)[0], kit.t('tip.turn', { t: 0, n: 2 }))
@@ -256,7 +309,14 @@ function group(over: Partial<MilestoneGroup> = {}): MilestoneGroup {
     anchor: 'boundary',
     leadKind: 'compaction',
     entries: [
-      { kind: 'compaction', events: [{ seq: 2, time: 1, kind: 'compaction' }, { seq: 2, time: 2, kind: 'compaction' }, { seq: 2, time: 3, kind: 'compaction' }] },
+      {
+        kind: 'compaction',
+        events: [
+          { seq: 2, time: 1, kind: 'compaction' },
+          { seq: 2, time: 2, kind: 'compaction' },
+          { seq: 2, time: 3, kind: 'compaction' },
+        ],
+      },
       { kind: 'skill', events: [{ seq: 2, time: 4, kind: 'inject', sub: 'skill' }] },
     ],
     ...over,
@@ -269,27 +329,21 @@ function item(over: Partial<MilestoneBandItem> = {}): MilestoneBandItem {
 
 describe('TimelineMilestoneBand', () => {
   test('renders a mast per group with capped icons, count badge, state classes, and aria labels', async () => {
-    const items = [
-      item(),
-      item({
-        key: 'm:1',
-        x: 23,
-        maxIcons: 3,
-        group: group({ key: 'm:1', anchor: 'bar', leadKind: 'longest', entries: [{ kind: 'longest', value: 20 }] }),
-      }),
-    ]
+    const items = [item(), item({ key: 'm:1', x: 23, maxIcons: 3, group: group({ key: 'm:1', anchor: 'bar', leadKind: 'longest', entries: [{ kind: 'longest', value: 20 }] }) })]
     const labels = new Map(items.map(it => [it.key, `label-${it.key}`]))
-    const m = await mount(h(TimelineMilestoneBand, {
-      items,
-      activeKey: 'b:1',
-      selectedSeq: 2,
-      activeTurn: 1,
-      bandLabel: 'Milestones',
-      labelOf: it => labels.get(it.key) ?? '',
-      onHoverItem: () => {},
-      onLeaveItem: () => {},
-      onPickItem: () => {},
-    }))
+    const m = await mount(
+      h(TimelineMilestoneBand, {
+        items,
+        activeKey: 'b:1',
+        selectedSeq: 2,
+        activeTurn: 1,
+        bandLabel: 'Milestones',
+        labelOf: it => labels.get(it.key) ?? '',
+        onHoverItem: () => {},
+        onLeaveItem: () => {},
+        onPickItem: () => {},
+      }),
+    )
     const root = query(m.container, '.lc-milestones')
     assert.equal(root.getAttribute('aria-label'), 'Milestones')
     const masts = queryAll(m.container, '.lc-ms')
@@ -320,17 +374,25 @@ describe('TimelineMilestoneBand', () => {
     const left: string[] = []
     const picked: string[] = []
     const it = item()
-    const m = await mount(h(TimelineMilestoneBand, {
-      items: [it],
-      activeKey: null,
-      selectedSeq: null,
-      activeTurn: 2,
-      bandLabel: 'Milestones',
-      labelOf: () => 'label',
-      onHoverItem: x => { hovered.push(x.key) },
-      onLeaveItem: () => { left.push('leave') },
-      onPickItem: x => { picked.push(x.key) },
-    }))
+    const m = await mount(
+      h(TimelineMilestoneBand, {
+        items: [it],
+        activeKey: null,
+        selectedSeq: null,
+        activeTurn: 2,
+        bandLabel: 'Milestones',
+        labelOf: () => 'label',
+        onHoverItem: x => {
+          hovered.push(x.key)
+        },
+        onLeaveItem: () => {
+          left.push('leave')
+        },
+        onPickItem: x => {
+          picked.push(x.key)
+        },
+      }),
+    )
     const head = query(m.container, '.lc-ms-head')
     const mast = query(m.container, '.lc-ms')
     assert.ok(!mast.className.includes('lc-ms-active'))
@@ -354,31 +416,35 @@ describe('TimelineMilestoneBand', () => {
   })
 
   test('a null active turn and an empty item list render quietly', async () => {
-    const empty = await mount(h(TimelineMilestoneBand, {
-      items: [],
-      activeKey: null,
-      selectedSeq: null,
-      activeTurn: null,
-      bandLabel: 'Milestones',
-      labelOf: () => '',
-      onHoverItem: () => {},
-      onLeaveItem: () => {},
-      onPickItem: () => {},
-    }))
+    const empty = await mount(
+      h(TimelineMilestoneBand, {
+        items: [],
+        activeKey: null,
+        selectedSeq: null,
+        activeTurn: null,
+        bandLabel: 'Milestones',
+        labelOf: () => '',
+        onHoverItem: () => {},
+        onLeaveItem: () => {},
+        onPickItem: () => {},
+      }),
+    )
     assertElementCount(empty.container, '.lc-ms', 0)
     await empty.unmount()
 
-    const m = await mount(h(TimelineMilestoneBand, {
-      items: [item({ maxIcons: 3 })],
-      activeKey: null,
-      selectedSeq: null,
-      activeTurn: null,
-      bandLabel: 'Milestones',
-      labelOf: () => '',
-      onHoverItem: () => {},
-      onLeaveItem: () => {},
-      onPickItem: () => {},
-    }))
+    const m = await mount(
+      h(TimelineMilestoneBand, {
+        items: [item({ maxIcons: 3 })],
+        activeKey: null,
+        selectedSeq: null,
+        activeTurn: null,
+        bandLabel: 'Milestones',
+        labelOf: () => '',
+        onHoverItem: () => {},
+        onLeaveItem: () => {},
+        onPickItem: () => {},
+      }),
+    )
     assert.ok(!query(m.container, '.lc-ms').className.includes('lc-ms-in-turn'))
     assertElementCount(m.container, '.lc-ms-flag', 2)
     assertElementCount(m.container, '.lc-ms-flag[data-kind="skill"] .lc-ms-count', 0, 'a single-item flag carries no badge')
@@ -389,27 +455,50 @@ describe('TimelineMilestoneBand', () => {
   test('the head consumes pointer, focus, and key events before the chart beneath sees them', async () => {
     const calls: string[] = []
     const it = item()
-    const Shell = (): ReactElement => h('div', {
-      onClick: () => { calls.push('click') },
-      onMouseMove: () => { calls.push('move') },
-      onFocus: () => { calls.push('focus') },
-      onBlur: () => { calls.push('blur') },
-      onKeyDown: () => { calls.push('key') },
-    }, h(TimelineMilestoneBand, {
-      items: [it],
-      activeKey: null,
-      selectedSeq: null,
-      activeTurn: null,
-      bandLabel: 'Milestones',
-      labelOf: () => 'label',
-      onHoverItem: () => { calls.push('hover') },
-      onLeaveItem: () => { calls.push('leave') },
-      onPickItem: () => { calls.push('pick') },
-    }))
+    const Shell = (): ReactElement =>
+      h(
+        'div',
+        {
+          onClick: () => {
+            calls.push('click')
+          },
+          onMouseMove: () => {
+            calls.push('move')
+          },
+          onFocus: () => {
+            calls.push('focus')
+          },
+          onBlur: () => {
+            calls.push('blur')
+          },
+          onKeyDown: () => {
+            calls.push('key')
+          },
+        },
+        h(TimelineMilestoneBand, {
+          items: [it],
+          activeKey: null,
+          selectedSeq: null,
+          activeTurn: null,
+          bandLabel: 'Milestones',
+          labelOf: () => 'label',
+          onHoverItem: () => {
+            calls.push('hover')
+          },
+          onLeaveItem: () => {
+            calls.push('leave')
+          },
+          onPickItem: () => {
+            calls.push('pick')
+          },
+        }),
+      )
     const m = await mount(h(Shell))
     const head = query(m.container, '.lc-ms-head')
     await click(head)
-    await act(async () => { head.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })) })
+    await act(async () => {
+      head.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+    })
     await focus(head)
     await keydown('a', head)
     await blur(head)

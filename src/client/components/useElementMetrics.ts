@@ -28,73 +28,59 @@ function contentSizeOf(el: HTMLElement): ElementSize {
   return { width: Math.round(rect.width - padX), height: Math.round(rect.height - padY) }
 }
 
-export function useElementSize(
-  ref: RefObject<HTMLElement | null>,
-  mode: SizeMode = 'client',
-  enabled = true,
-): ElementSize {
+export function useElementSize(ref: RefObject<HTMLElement | null>, mode: SizeMode = 'client', enabled = true): ElementSize {
   const [size, setSize] = useState<ElementSize>(EMPTY_SIZE)
   useLayoutEffect(() => {
     if (!enabled) {
-      setSize(prev => prev.width === 0 && prev.height === 0 ? prev : EMPTY_SIZE)
+      setSize(prev => (prev.width === 0 && prev.height === 0 ? prev : EMPTY_SIZE))
       return
     }
     const el = ref.current
-    /* v8 ignore next 1 */
     if (el === null) return
     const sync = (): void => {
       const next = mode === 'content' ? contentSizeOf(el) : { width: el.clientWidth, height: el.clientHeight }
-      setSize(prev => prev.width === next.width && prev.height === next.height ? prev : next)
+      setSize(prev => (prev.width === next.width && prev.height === next.height ? prev : next))
     }
     sync()
-    /* v8 ignore start */
     if (typeof ResizeObserver !== 'function') return
     const observer = new ResizeObserver(sync)
     observer.observe(el)
-    return () => { observer.disconnect() }
-    /* v8 ignore stop */
+    return () => {
+      observer.disconnect()
+    }
   }, [enabled, mode, ref])
   return size
 }
 
-export function useScrollMetrics(
-  ref: RefObject<HTMLElement | null>,
-  enabled = true,
-): ScrollMetrics {
+export function useScrollMetrics(ref: RefObject<HTMLElement | null>, enabled = true): ScrollMetrics {
   const [metrics, setMetrics] = useState<ScrollMetrics>(EMPTY_METRICS)
   const frame = useRef(0)
   useLayoutEffect(() => {
     if (!enabled) {
-      setMetrics(prev => prev === EMPTY_METRICS ? prev : EMPTY_METRICS)
+      setMetrics(prev => (prev === EMPTY_METRICS ? prev : EMPTY_METRICS))
       return
     }
     const el = ref.current
-    /* v8 ignore next 1 */
     if (el === null) return
     const sync = (): void => {
       frame.current = 0
       setMetrics(prev =>
-        prev.measured
-        && prev.width === el.clientWidth
-        && prev.height === el.clientHeight
-        && prev.scrollTop === el.scrollTop
-        && prev.scrollLeft === el.scrollLeft
+        prev.measured && prev.width === el.clientWidth && prev.height === el.clientHeight && prev.scrollTop === el.scrollTop && prev.scrollLeft === el.scrollLeft
           ? prev
           : { width: el.clientWidth, height: el.clientHeight, scrollTop: el.scrollTop, scrollLeft: el.scrollLeft, measured: true },
       )
     }
-    const schedule = (): void => { if (frame.current === 0) frame.current = requestAnimationFrame(sync) }
+    const schedule = (): void => {
+      if (frame.current === 0) frame.current = requestAnimationFrame(sync)
+    }
     el.addEventListener('scroll', schedule, { passive: true })
     sync()
-    /* v8 ignore start */
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null
     observer?.observe(el)
-    /* v8 ignore stop */
     return () => {
       el.removeEventListener('scroll', schedule)
       if (frame.current !== 0) cancelAnimationFrame(frame.current)
       frame.current = 0
-      /* v8 ignore next */
       observer?.disconnect()
     }
   }, [enabled, ref])

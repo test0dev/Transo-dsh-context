@@ -1,5 +1,6 @@
-import { createElement as h } from 'react'
+// @vitest-environment jsdom
 import assert from 'node:assert/strict'
+import { createElement as h } from 'react'
 import { describe, test } from 'vitest'
 import { makeToolCallPanel } from '../../../src/client/components/toolCallPanel'
 import { fmtTime } from '../../../src/client/format'
@@ -12,15 +13,7 @@ const Panel = makeToolCallPanel(kit)
 const T0 = 1_700_000_000_000
 
 function toolNode(seq: number, tool: string | undefined, start: number | undefined, end: number | undefined, err = false): SurfaceNode {
-  return {
-    seq,
-    cat: 'tool',
-    tokens: 1,
-    ...tool === undefined ? {} : { tool },
-    ...start === undefined ? {} : { start },
-    ...end === undefined ? {} : { time: end },
-    ...err ? { err: true } : {},
-  }
+  return { seq, cat: 'tool', tokens: 1, ...(tool === undefined ? {} : { tool }), ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { time: end }), ...(err ? { err: true } : {}) }
 }
 
 function request(seq: number, turn: number, step: number): RequestRecord {
@@ -47,12 +40,16 @@ function rows(m: { container: ParentNode }): string[] {
 describe('ToolCallPanel — rendering', () => {
   test('lists every call with step, tool, start and duration, plus the totals and per-tool rail', async () => {
     const located: number[] = []
-    const m = await mount(h(Panel, {
-      nodes: richNodes(),
-      archive: [],
-      requests: richRequests,
-      onLocate: (seq: number) => { located.push(seq) },
-    }))
+    const m = await mount(
+      h(Panel, {
+        nodes: richNodes(),
+        archive: [],
+        requests: richRequests,
+        onLocate: (seq: number) => {
+          located.push(seq)
+        },
+      }),
+    )
     try {
       assert.equal(text(query(m.container, '.lc-card-title-text')), 'Tool Calls')
       const sub = text(query(m.container, '.lc-card-sub'))
@@ -106,12 +103,7 @@ describe('ToolCallPanel — rendering', () => {
   })
 
   test('the sort control orders by newest, slowest and step', async () => {
-    const m = await mount(h(Panel, {
-      nodes: richNodes(),
-      archive: [],
-      requests: richRequests,
-      onLocate: () => {},
-    }))
+    const m = await mount(h(Panel, { nodes: richNodes(), archive: [], requests: richRequests, onLocate: () => {} }))
     try {
       const buttonOf = (label: string): HTMLElement => {
         const found = queryAll(m.container, '.lc-gran-btn').find(b => text(b) === label)
@@ -143,29 +135,22 @@ describe('ToolCallPanel — rendering', () => {
 
     const failed = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed' }))
     assert.equal(text(query(failed.container, '.lc-empty')), DICT_EN['detail.loadFailed'])
-    assert.equal(queryAll(failed.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']), false)
+    assert.equal(
+      queryAll(failed.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']),
+      false,
+    )
     await failed.unmount()
 
-    const retry = await mount(h(Panel, {
-      nodes: [],
-      archive: [],
-      requests: [],
-      onLocate: () => {},
-      state: 'failed',
-      onRetry: () => {},
-    }))
-    assert.ok(queryAll(retry.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']), 'a retry button appears when the host offers one')
+    const retry = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed', onRetry: () => {} }))
+    assert.ok(
+      queryAll(retry.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']),
+      'a retry button appears when the host offers one',
+    )
     await retry.unmount()
   })
 
   test('a partial history notes the loaded share and an unknown duration marks the total as a lower bound', async () => {
-    const m = await mount(h(Panel, {
-      nodes: richNodes(),
-      archive: [],
-      requests: richRequests,
-      partial: true,
-      onLocate: () => {},
-    }))
+    const m = await mount(h(Panel, { nodes: richNodes(), archive: [], requests: richRequests, partial: true, onLocate: () => {} }))
     try {
       assert.equal(text(query(m.container, '.lc-tc-partial')), 'Loading the full history (6 calls shown)…')
       assert.ok(text(query(m.container, '.lc-card-sub')).includes('≈20.6s total'))
@@ -173,32 +158,22 @@ describe('ToolCallPanel — rendering', () => {
     } finally {
       await m.unmount()
     }
-    const complete = await mount(h(Panel, {
-      nodes: richNodes().filter(node => node.start !== undefined),
-      archive: [],
-      requests: richRequests,
-      onLocate: () => {},
-    }))
+    const complete = await mount(h(Panel, { nodes: richNodes().filter(node => node.start !== undefined), archive: [], requests: richRequests, onLocate: () => {} }))
     assert.equal(queryAll(complete.container, '.lc-tc-partial').length, 0)
     assert.equal(query(complete.container, '.lc-card-sub').getAttribute('title'), null)
     await complete.unmount()
   })
 })
 
-  test('a tool with an untimed call marks its rail figure as a lower bound', async () => {
-    const m = await mount(h(Panel, {
-      nodes: [toolNode(3, 'bash', T0, T0 + 2000), toolNode(6, 'bash', undefined, undefined)],
-      archive: [],
-      requests: [],
-      onLocate: () => {},
-    }))
-    try {
-      assert.equal(text(query(m.container, '.lc-tc-ms')), '≈2.0s')
-      assert.ok(query(m.container, '.lc-tc-tool').getAttribute('title')?.includes('≈2.0s'))
-    } finally {
-      await m.unmount()
-    }
-  })
+test('a tool with an untimed call marks its rail figure as a lower bound', async () => {
+  const m = await mount(h(Panel, { nodes: [toolNode(3, 'bash', T0, T0 + 2000), toolNode(6, 'bash', undefined, undefined)], archive: [], requests: [], onLocate: () => {} }))
+  try {
+    assert.equal(text(query(m.container, '.lc-tc-ms')), '≈2.0s')
+    assert.ok(query(m.container, '.lc-tc-tool').getAttribute('title')?.includes('≈2.0s'))
+  } finally {
+    await m.unmount()
+  }
+})
 
 describe('ToolCallPanel — row windowing', () => {
   test('a long log renders a bounded window with truthful pads and keeps scrolling', async () => {

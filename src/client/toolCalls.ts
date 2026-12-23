@@ -52,18 +52,14 @@ function markBefore(marks: readonly StepMark[], seq: number): StepMark | undefin
   let low = 0
   let high = marks.length
   while (low < high) {
-    const mid = low + high >> 1
+    const mid = (low + high) >> 1
     if (marks[mid].seq < seq) low = mid + 1
     else high = mid
   }
   return marks[low - 1]
 }
 
-export function toolCallRowsOf(
-  nodes: readonly SurfaceNode[],
-  archive: readonly SurfaceNode[],
-  requests: readonly RequestRecord[],
-): ToolCallRow[] {
+export function toolCallRowsOf(nodes: readonly SurfaceNode[], archive: readonly SurfaceNode[], requests: readonly RequestRecord[]): ToolCallRow[] {
   const marks = stepMarksOf(requests)
   const rows: ToolCallRow[] = []
   for (const node of [...nodes, ...archive]) {
@@ -74,10 +70,10 @@ export function toolCallRowsOf(
     rows.push({
       seq: node.seq,
       tool: typeof node.tool === 'string' && node.tool !== '' ? node.tool : '?',
-      ...start === undefined ? {} : { start },
-      ...start !== undefined && end !== undefined && end >= start ? { ms: end - start } : {},
-      ...mark === undefined ? {} : { turn: mark.turn, step: mark.step },
-      ...node.gone === undefined ? {} : { gone: node.gone },
+      ...(start === undefined ? {} : { start }),
+      ...(start !== undefined && end !== undefined && end >= start ? { ms: end - start } : {}),
+      ...(mark === undefined ? {} : { turn: mark.turn, step: mark.step }),
+      ...(node.gone === undefined ? {} : { gone: node.gone }),
       err: node.err === true,
     })
   }

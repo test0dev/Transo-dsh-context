@@ -1,16 +1,16 @@
 import { memo, useCallback, useMemo, useRef, useState, type ComponentType, type ReactElement } from 'react'
 import type { RequestRecord, SurfaceNode } from '../../shared/types'
-import type { DetailState } from '../timelineSource'
-import type { ViewKit } from '../viewkit'
-import { nameColorOf } from '../nameColor'
 import { SLOW_MS } from '../commands'
-import { sortToolCallRows, TOOL_CALL_SORTS, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow, type ToolCallSort } from '../toolCalls'
+import { nameColorOf } from '../nameColor'
 import { IconGauge } from '../primitives'
+import type { DetailState } from '../timelineSource'
+import { sortToolCallRows, TOOL_CALL_SORTS, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow, type ToolCallSort } from '../toolCalls'
+import type { ViewKit } from '../viewkit'
 import { ClearableInput } from './clearableInput'
 import { makeDetailNote } from './detailNote'
 import { LoadingLane } from './skeleton'
-import { useSurfaceWindow } from './useRowWindow'
 import { remoteStateOf } from './useRemoteState'
+import { useSurfaceWindow } from './useRowWindow'
 
 export interface ToolCallPanelProps {
   nodes: readonly SurfaceNode[]
@@ -39,24 +39,14 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
     const [toolPick, setToolPick] = useState<string | null>(null)
     const listRef = useRef<HTMLDivElement | null>(null)
 
-    const rows = useMemo(
-      () => toolCallRowsOf(props.nodes, props.archive, props.requests),
-      [props.nodes, props.archive, props.requests],
-    )
+    const rows = useMemo(() => toolCallRowsOf(props.nodes, props.archive, props.requests), [props.nodes, props.archive, props.requests])
     const totals = useMemo(() => toolCallTotalsOf(rows), [rows])
     const stats = useMemo(() => toolCallStatsOf(rows), [rows])
     const q = query.trim().toLowerCase()
     const filtered = useMemo(() => rows.filter(row => toolCallMatches(row, q)), [rows, q])
     const shown = useMemo(() => sortToolCallRows(filtered, sort), [filtered, sort])
     const getKey = useCallback((index: number): string => String(shown[index].seq), [shown])
-    const scope = useSurfaceWindow(listRef, {
-      count: shown.length,
-      getKey,
-      estimateSize: rowEstimateSize,
-      minCount: WINDOW_MIN_ROWS,
-      overscan: 240,
-      seed: 10,
-    })
+    const scope = useSurfaceWindow(listRef, { count: shown.length, getKey, estimateSize: rowEstimateSize, minCount: WINDOW_MIN_ROWS, overscan: 240, seed: 10 })
     const remote = remoteStateOf(rows.length, props.state, props.onRetry, false)
     let topMs = 1
     for (const stat of stats) if (stat.ms > topMs) topMs = stat.ms
@@ -77,9 +67,7 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
     }
 
     const rowOf = (row: ToolCallRow, index: number): ReactElement => {
-      const step = row.turn !== undefined && row.step !== undefined
-        ? t('browser.stepAt', { t: row.turn, s: row.step })
-        : '—'
+      const step = row.turn !== undefined && row.step !== undefined ? t('browser.stepAt', { t: row.turn, s: row.step }) : '—'
       return (
         <div key={row.seq} className={`lc-tc-row${index % 2 === 0 ? ' lc-tc-row-alt' : ''}`} ref={scope.measure(String(row.seq))}>
           <button
@@ -87,7 +75,9 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
             className="lc-tc-rowbtn"
             tabIndex={scope.tabIndexFor(String(row.seq))}
             title={t('tc.locate')}
-            onClick={() => { props.onLocate(row.seq, row.gone) }}
+            onClick={() => {
+              props.onLocate(row.seq, row.gone)
+            }}
           >
             <span className="lc-tc-step">{step}</span>
             <span className="lc-tc-toolname" title={row.tool}>
@@ -95,73 +85,68 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
               <span className="lc-tc-tooltext">{row.tool}</span>
             </span>
             <span className="lc-tc-start">{row.start !== undefined ? fmtTime(row.start) : '—'}</span>
-            <span className={`lc-tc-dur${row.ms !== undefined && row.ms >= SLOW_MS ? ' lc-tc-dur-slow' : ''}`}>
-              {row.ms !== undefined ? fmtDuration(row.ms) : '—'}
-            </span>
+            <span className={`lc-tc-dur${row.ms !== undefined && row.ms >= SLOW_MS ? ' lc-tc-dur-slow' : ''}`}>{row.ms !== undefined ? fmtDuration(row.ms) : '—'}</span>
           </button>
         </div>
       )
     }
 
-    const rail = stats.length === 0 ? null : (
-      <div className="lc-tc-rail">
-        <div className="lc-tc-rail-h">{t('tc.byTool')}</div>
-        <div className="lc-tc-tools" role="group" aria-label={t('tc.byTool')}>
-          {stats.map(stat => {
-            const color = nameColorOf(stat.name)
-            const share = stat.ms / topMs
-            const dur = durationOf(stat.ms, stat.unknown)
-            return (
-              <button
-                key={stat.name}
-                type="button"
-                className={`lc-tc-tool${toolPick === stat.name ? ' lc-tc-tool-on' : ''}`}
-                aria-pressed={toolPick === stat.name}
-                title={t('tc.toolTip', { name: stat.name, n: fmt(stat.calls), dur })}
-                onClick={() => { pickTool(stat.name) }}
-              >
-                <i className="lc-tc-dot" style={{ background: color }} />
-                <span className="lc-tc-name">{stat.name}</span>
-                <span className="lc-tc-n">{`×${fmt(stat.calls)}`}</span>
-                <span className="lc-tc-ms">{dur}</span>
-                <i
-                  className="lc-tc-bar"
-                  style={{ width: `calc(${Math.round(share * 100)}% - ${Math.round(share * 12)}px)`, background: color }}
-                />
-              </button>
-            )
-          })}
+    const rail =
+      stats.length === 0 ? null : (
+        <div className="lc-tc-rail">
+          <div className="lc-tc-rail-h">{t('tc.byTool')}</div>
+          <div className="lc-tc-tools" role="group" aria-label={t('tc.byTool')}>
+            {stats.map(stat => {
+              const color = nameColorOf(stat.name)
+              const share = stat.ms / topMs
+              const dur = durationOf(stat.ms, stat.unknown)
+              return (
+                <button
+                  key={stat.name}
+                  type="button"
+                  className={`lc-tc-tool${toolPick === stat.name ? ' lc-tc-tool-on' : ''}`}
+                  aria-pressed={toolPick === stat.name}
+                  title={t('tc.toolTip', { name: stat.name, n: fmt(stat.calls), dur })}
+                  onClick={() => {
+                    pickTool(stat.name)
+                  }}
+                >
+                  <i className="lc-tc-dot" style={{ background: color }} />
+                  <span className="lc-tc-name">{stat.name}</span>
+                  <span className="lc-tc-n">{`×${fmt(stat.calls)}`}</span>
+                  <span className="lc-tc-ms">{dur}</span>
+                  <i className="lc-tc-bar" style={{ width: `calc(${Math.round(share * 100)}% - ${Math.round(share * 12)}px)`, background: color }} />
+                </button>
+              )
+            })}
+          </div>
         </div>
-      </div>
-    )
+      )
 
-    const body = remote.kind === 'loading'
-      ? <LoadingLane className="lc-tc-lane" />
-      : remote.kind === 'failed'
-        ? <DetailNote state="failed" onRetry={remote.retry} className="lc-empty lc-lane" />
-        : rows.length === 0
-          ? <div className="lc-empty lc-lane">{t('tc.empty')}</div>
-          : shown.length === 0
-            ? <div className="lc-empty lc-lane">{t('tc.noMatch')}</div>
-            : (
-              <>
-                <div className="lc-tc-head" aria-hidden="true">
-                  <span>{t('tc.col.step')}</span>
-                  <span>{t('tc.col.tool')}</span>
-                  <span>{t('tc.col.start')}</span>
-                  <span>{t('tc.col.dur')}</span>
-                </div>
-                <div className="lc-tc-list" ref={listRef} onKeyDown={scope.onKeyDown}>
-                  {scope.topPad > 0
-                    ? <div className="lc-row-pad" style={{ height: scope.topPad }} aria-hidden="true" />
-                    : null}
-                  {shown.slice(scope.from, scope.to + 1).map((row, i) => rowOf(row, scope.from + i))}
-                  {scope.bottomPad > 0
-                    ? <div className="lc-row-pad" style={{ height: scope.bottomPad }} aria-hidden="true" />
-                    : null}
-                </div>
-              </>
-            )
+    const body =
+      remote.kind === 'loading' ? (
+        <LoadingLane className="lc-tc-lane" />
+      ) : remote.kind === 'failed' ? (
+        <DetailNote state="failed" onRetry={remote.retry} className="lc-empty lc-lane" />
+      ) : rows.length === 0 ? (
+        <div className="lc-empty lc-lane">{t('tc.empty')}</div>
+      ) : shown.length === 0 ? (
+        <div className="lc-empty lc-lane">{t('tc.noMatch')}</div>
+      ) : (
+        <>
+          <div className="lc-tc-head" aria-hidden="true">
+            <span>{t('tc.col.step')}</span>
+            <span>{t('tc.col.tool')}</span>
+            <span>{t('tc.col.start')}</span>
+            <span>{t('tc.col.dur')}</span>
+          </div>
+          <div className="lc-tc-list" ref={listRef} onKeyDown={scope.onKeyDown}>
+            {scope.topPad > 0 ? <div className="lc-row-pad" style={{ height: scope.topPad }} aria-hidden="true" /> : null}
+            {shown.slice(scope.from, scope.to + 1).map((row, i) => rowOf(row, scope.from + i))}
+            {scope.bottomPad > 0 ? <div className="lc-row-pad" style={{ height: scope.bottomPad }} aria-hidden="true" /> : null}
+          </div>
+        </>
+      )
 
     return (
       <div className="lc-card lc-tc-card lc-col flex-1 min-w-[min(360px,100%)]">
@@ -182,7 +167,9 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
                 type="button"
                 className={`lc-gran-btn${sort === k ? ' lc-gran-on' : ''}`}
                 aria-pressed={sort === k}
-                onClick={() => { setSort(k) }}
+                onClick={() => {
+                  setSort(k)
+                }}
               >
                 {t(`tc.sort.${k}`)}
               </button>
@@ -193,19 +180,11 @@ export function makeToolCallPanel(kit: ViewKit): ComponentType<ToolCallPanelProp
           {rail}
           <div className="lc-tc-main">
             <div className="lc-tc-ctl">
-              <ClearableInput
-                className="lc-fa-search"
-                value={query}
-                placeholder={t('tc.search')}
-                clearLabel={t('field.clear')}
-                onChange={changeQuery}
-              />
+              <ClearableInput className="lc-fa-search" value={query} placeholder={t('tc.search')} clearLabel={t('field.clear')} onChange={changeQuery} />
               <span className="lc-tc-shown">{t('tc.shown', { n: fmt(shown.length), total: fmt(rows.length) })}</span>
             </div>
             {body}
-            {props.partial === true && rows.length > 0
-              ? <div className="lc-tc-partial">{t('tc.partial', { n: fmt(rows.length) })}</div>
-              : null}
+            {props.partial === true && rows.length > 0 ? <div className="lc-tc-partial">{t('tc.partial', { n: fmt(rows.length) })}</div> : null}
           </div>
         </div>
       </div>
