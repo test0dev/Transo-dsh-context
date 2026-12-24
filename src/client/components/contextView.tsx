@@ -30,10 +30,11 @@ import {
 } from '../services'
 import { useContextSession } from '../sessionData'
 import { overviewThresholdOf, type ContextSettings } from '../settings'
+import { readSkillCatalog } from '../skills'
 import { tallyEntriesOf } from '../tallySort'
 import { metricOfChoice, type TimelineMetric } from '../timelineMetric'
 import { makeDeltaFetcher } from '../timelineSource'
-import { useFileOpener, useFilePreview } from '../useFileOpener'
+import { useFileOpener, useFilePreview, usePathPreview } from '../useFileOpener'
 import { openFleetView, subscribeContextFocus, takeContextFocusRequest, useFleetMemberFocus, type ContextFocusRequest } from '../viewFocus'
 import type { ViewKit } from '../viewkit'
 import { makeAgentGraph } from './agentGraph'
@@ -528,6 +529,7 @@ export function makeContextView(ctx: ClientCtx, kit: ViewKit, settings: ContextS
     const hasCommands = fullCommandList.length > 0 || (data.commandStats?.runs ?? 0) > 0
     const fileOpener = useFileOpener(ctx)
     const previewFile = useFilePreview(ctx, sessionKey, workspace)
+    const previewPath = usePathPreview(ctx, sessionKey, workspace)
     const openAttachment = useMemo(() => makeAttachmentOpener(ctx, typeof sessionId === 'string' ? sessionId : undefined, workspace), [ctx, sessionId, workspace])
     const locateFileOp = useCallback(
       (op: FileOp): void => {
@@ -771,6 +773,9 @@ export function makeContextView(ctx: ClientCtx, kit: ViewKit, settings: ContextS
         locale={activeLocale}
         session={sessionKey}
         workspace={workspace}
+        fetchSkills={readSkillCatalog}
+        previewPath={previewPath}
+        openExternalPath={fileOpener}
       />
     )
 
@@ -783,6 +788,9 @@ export function makeContextView(ctx: ClientCtx, kit: ViewKit, settings: ContextS
               humanInputs={data.humanInputs}
               answers={data.answers}
               toolCalls={data.toolCalls}
+              ptcRuns={data.ptcRuns}
+              ptcInnerCalls={data.ptcInnerCalls}
+              ptcIncomplete={data.ptcIncomplete}
               files={ioTotals}
               tools={toolTally}
               commands={commandBoard}

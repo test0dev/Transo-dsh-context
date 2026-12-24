@@ -73,6 +73,7 @@ A DeepSeek Harness plugin for context insight, actions, and management.
 - CSS files: no blank lines; each rule on single full line; no max-len limit.
 
 ### Formatting and Linting
+
 - Format and lint only after completing your changes, when you are ready to commit.
 - Run `pnpm fmt` to format the code using the Bun linter’s oxfmt rules at .oxfmtrc.json .
 - Run `pnpm lint` to lint the code using the Bun linter’s oxlint rules at .oxlintrc.json .
@@ -132,7 +133,7 @@ Complete ALL of these before ANY commit(except only version code changes):
   - Run `pnpm run build` after code changes to emit the full release artifacts.
   - A running `pnpm run watch` rebuilds `lib/` itself.
 - Lint uses Bun 1.5.0+ (`bun lint` / `bun lint --fix`), provisioned by pnpm from `devEngines.runtime`.
-- Format uses Bun 1.5.0+ (`bun fmt` / `pnpm fmt`), configured by `.oxfmtrc.json`; CSS and i18n sources are excluded from width reflow.
+- Format uses Bun 1.5.0+ (`bun fmt` / `pnpm fmt`), configured by `.oxfmtrc.json`; CSS sources are excluded from formatting.
 - jsDelivr cache: after pushing a change to any jsDelivr-served file (README images, `data/recoms.json`, etc), purge it with `pnpm jsdelivr:purge <path>...` (e.g. `pnpm jsdelivr:purge data/recoms.json`).
 - Watch
   - `pnpm run watch` hot-reloads the local plugin in dsh during browser development.
@@ -175,6 +176,7 @@ Complete ALL of these before ANY commit(except only version code changes):
 - Be concise and clear in every language.
 - Match DeepSeek Harness terminology.
 - Keep every supported language fully translated; drop deprecated or unused keys.
+- UI dictionaries live in `src/client/i18n/<locale>.json` (`DictKey` comes from `zh.json`; bundled by `src/client/i18n.ts`).
 - Languages
   - Sources: `zh` (Chinese, Simplified), `en` (English).
   - Fallback: `en` for unsupported languages.
@@ -208,9 +210,13 @@ Complete ALL of these before ANY commit(except only version code changes):
   - Skip checking the workflow run and the npm release.
 
 <!-- CODEGRAPH_START -->
+
 ## CodeGraph
+
 This repo is indexed by CodeGraph (a `.codegraph/` directory exists at the repo root, if not run `codegraph init` to initialize it).
+
 - MUST reach for it BEFORE any grep/find or reading files when you need to understand or locate code:
 - **Shell** (always works): ALWAYS run and collect ALL output of `codegraph sync -q && codegraph explore --path /some-path "<symbol names or question>"` without truncating text
 - Queries are fast and cheap — issue several `codegraph explore` calls in one turn, each from a different question or angle, and use them liberally instead of stopping after the first one.
+
 <!-- CODEGRAPH_END -->

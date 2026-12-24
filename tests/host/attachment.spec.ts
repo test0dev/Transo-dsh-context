@@ -564,10 +564,10 @@ describe('attribution', () => {
     test('forwards registration options and keeps the disposer attribution', async () => {
       const app = new Context()
       const seen: unknown[][] = []
-      let receiver: unknown
+      const receiverRef: { value: unknown } = { value: undefined }
       const fake = {
         register(this: unknown, ...args: unknown[]) {
-          receiver = this
+          receiverRef.value = this
           seen.push(args)
           return () => {}
         },
@@ -583,7 +583,7 @@ describe('attribution', () => {
         },
       })
       assert.deepEqual(seen, [[{ name: 'gated' }, { when }]], 'the definition and its registration options both reach the original')
-      assert.equal(receiver, fake, 'the original register keeps its receiver')
+      assert.equal(receiverRef.value, fake, 'the original register keeps its receiver')
       assert.equal(attribution.ownerOf('gated'), 'gated-provider')
       release?.()
       assert.equal(attribution.ownerOf('gated'), undefined, 'the forwarded call still returns the wrapped disposer')
@@ -975,7 +975,7 @@ describe('attribution', () => {
       assert.equal(callerPackageFrom(`Error\n    at ${specFile}:1:2\n    at ${local}:3:4`), 'local-plugin')
       const attributionFile = path.normalize(fileURLToPath(new URL('../../src/host/attribution.ts', import.meta.url)))
       assert.equal(callerPackageFrom(`Error\n    at ${attributionFile}:1:2\n    at ${local}:3:4`), 'local-plugin')
-      assert.equal(callerPackageFrom(`Error\n    at x (file://:1:2)\n    at y (${fileUrl(local)}:3:4)`), 'local-plugin')
+      assert.equal(callerPackageFrom(`Error\n    at x (file:///D:/bad%2Ffile.js:1:2)\n    at y (${fileUrl(local)}:3:4)`), 'local-plugin')
       assert.equal(callerPackageFrom(`Error\n    at x (file://%:1:2)\n    at y (${fileUrl(local)}:3:4)`), 'local-plugin')
       assert.equal(callerPackageFrom(`Error\n    at ModuleJob.run (node:internal/modules/esm/module_job.js:346:20)\n    at y (${fileUrl(local)}:3:4)`), 'local-plugin')
       assert.equal(callerPackageFrom(`Error\n    at async fn (${fileUrl(anon)}:1:2)`), 'anon-plugin')

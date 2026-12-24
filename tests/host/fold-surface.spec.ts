@@ -428,7 +428,7 @@ describe('fold-view', () => {
   })
 
   describe('buildTimelineView counters', () => {
-    test('images and toolCalls sum live surface nodes, absent counts as zero', () => {
+    test('images sum live surface nodes and toolCalls counts cumulative tool calls, absent counts as zero', () => {
       const { view } = driveTimeline([
         userMessage(1, [{ type: 'image', attachment: { width: 800, height: 600 } }]),
         userMessage(2, [{ type: 'text', text: 'no image here' }]),
@@ -437,6 +437,7 @@ describe('fold-view', () => {
       ])
       assert.equal(view.images, 1)
       assert.equal(view.toolCalls, 1)
+      assert.equal(driveTimeline([]).view.toolCalls, 0)
     })
 
     test("humanInputs tallies the user's own messages and answered questions, other tool results excluded", () => {
