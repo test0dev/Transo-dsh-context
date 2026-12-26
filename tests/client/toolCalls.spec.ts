@@ -1,34 +1,34 @@
 // @vitest-environment node
 
 import assert from 'node:assert/strict'
-import { describe, test } from 'vitest'
-import { sortToolCallRows, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow } from '../../src/client/toolCalls'
-import type { RequestRecord, SurfaceNode } from '../../src/shared/types'
+import {describe, test} from 'vitest'
+import {sortToolCallRows, toolCallMatches, toolCallRowsOf, toolCallStatsOf, toolCallTotalsOf, type ToolCallRow} from '../../src/client/toolCalls'
+import type {RequestRecord, SurfaceNode} from '../../src/shared/types'
 
 const T0 = 1_700_000_000_000
 
 function toolNode(seq: number, over: Partial<SurfaceNode> = {}): SurfaceNode {
-  return { seq, cat: 'tool', tokens: 1, ...over }
+  return {seq, cat: 'tool', tokens: 1, ...over}
 }
 
 function request(seq: number, turn?: number, step?: number): RequestRecord {
-  return { seq, time: T0 + seq * 1000, total: 10, system: 0, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, ...(turn === undefined ? {} : { turn }), ...(step === undefined ? {} : { step }) }
+  return {seq, time: T0 + seq * 1000, total: 10, system: 0, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, ...(turn === undefined ? {} : {turn}), ...(step === undefined ? {} : {step})}
 }
 
 function row(seq: number, over: Partial<ToolCallRow> = {}): ToolCallRow {
-  return { seq, tool: 'bash', ms: seq * 100, err: false, ...over }
+  return {seq, tool: 'bash', ms: seq * 100, err: false, ...over}
 }
 
 describe('toolCallRowsOf', () => {
   test('keeps tool results from the surface and the archive, names unknown tools, and sorts by seq', () => {
     const nodes = [
-      toolNode(10, { tool: 'bash', start: T0 + 1000, time: T0 + 3000 }),
-      toolNode(12, { cat: 'user', text: 'hello' }),
-      toolNode(14, { tool: '', start: T0, time: undefined }),
-      toolNode(16, { time: T0 + 6000 }),
-      toolNode(18, { tool: 'read', start: T0 + 9000, time: T0 + 8000 }),
+      toolNode(10, {tool: 'bash', start: T0 + 1000, time: T0 + 3000}),
+      toolNode(12, {cat: 'user', text: 'hello'}),
+      toolNode(14, {tool: '', start: T0, time: undefined}),
+      toolNode(16, {time: T0 + 6000}),
+      toolNode(18, {tool: 'read', start: T0 + 9000, time: T0 + 8000}),
     ]
-    const archive = [toolNode(20, { tool: 'grep', start: T0 + 500, time: T0 + 900, err: true, gone: 30 })]
+    const archive = [toolNode(20, {tool: 'grep', start: T0 + 500, time: T0 + 900, err: true, gone: 30})]
     const rows = toolCallRowsOf(nodes, archive, [])
     assert.deepEqual(
       rows.map(r => r.seq),
@@ -53,11 +53,11 @@ describe('toolCallRowsOf', () => {
 
   test('stamps the calling step from the last request before the result', () => {
     const nodes = [
-      toolNode(1, { tool: 'bash', start: T0, time: T0 + 10 }),
-      toolNode(10, { tool: 'bash', start: T0, time: T0 + 10 }),
-      toolNode(14, { tool: 'read', start: T0, time: T0 + 10 }),
-      toolNode(16, { tool: 'grep', start: T0, time: T0 + 10 }),
-      toolNode(20, { tool: 'grep', start: T0, time: T0 + 10 }),
+      toolNode(1, {tool: 'bash', start: T0, time: T0 + 10}),
+      toolNode(10, {tool: 'bash', start: T0, time: T0 + 10}),
+      toolNode(14, {tool: 'read', start: T0, time: T0 + 10}),
+      toolNode(16, {tool: 'grep', start: T0, time: T0 + 10}),
+      toolNode(20, {tool: 'grep', start: T0, time: T0 + 10}),
     ]
     const rows = toolCallRowsOf(nodes, [], [request(2, 1, 1), request(8, 1, 2), request(13), request(15, 2, 1), request(19, 3)])
     assert.equal(rows[0].turn, undefined, 'no request precedes the first result')
@@ -70,7 +70,7 @@ describe('toolCallRowsOf', () => {
 
 describe('toolCallMatches', () => {
   test('an empty query matches every row and a query matches the tool name case-insensitively', () => {
-    const bash = row(1, { tool: 'Bash' })
+    const bash = row(1, {tool: 'Bash'})
     assert.equal(toolCallMatches(bash, ''), true)
     assert.equal(toolCallMatches(bash, 'ba'), true)
     assert.equal(toolCallMatches(bash, 'read'), false)
@@ -78,7 +78,7 @@ describe('toolCallMatches', () => {
 })
 
 describe('sortToolCallRows', () => {
-  const rows = [row(1, { ms: 200 }), row(3, { ms: 300 }), row(5, { ms: undefined })]
+  const rows = [row(1, {ms: 200}), row(3, {ms: 300}), row(5, {ms: undefined})]
 
   test('latest sorts newest first and step sorts oldest first without mutating the input', () => {
     assert.deepEqual(
@@ -100,7 +100,7 @@ describe('sortToolCallRows', () => {
       sortToolCallRows(rows, 'slowest').map(r => r.seq),
       [3, 1, 5],
     )
-    const tied = [row(2, { ms: 500 }), row(4, { ms: 500 })]
+    const tied = [row(2, {ms: 500}), row(4, {ms: 500})]
     assert.deepEqual(
       sortToolCallRows(tied, 'slowest').map(r => r.seq),
       [4, 2],
@@ -111,27 +111,27 @@ describe('sortToolCallRows', () => {
 describe('toolCallStatsOf', () => {
   test('groups calls and totals by tool, then orders by time, calls and name', () => {
     const rows = [
-      row(1, { tool: 'bash', ms: 100, err: true }),
-      row(2, { tool: 'bash', ms: 100 }),
-      row(3, { tool: 'read', ms: 300 }),
-      row(4, { tool: 'zzz', ms: 50 }),
-      row(5, { tool: 'aaa', ms: 50 }),
-      row(6, { tool: 'missing', ms: undefined }),
-      row(7, { tool: 'missing', ms: 25 }),
+      row(1, {tool: 'bash', ms: 100, err: true}),
+      row(2, {tool: 'bash', ms: 100}),
+      row(3, {tool: 'read', ms: 300}),
+      row(4, {tool: 'zzz', ms: 50}),
+      row(5, {tool: 'aaa', ms: 50}),
+      row(6, {tool: 'missing', ms: undefined}),
+      row(7, {tool: 'missing', ms: 25}),
     ]
     const stats = toolCallStatsOf(rows)
     assert.deepEqual(
       stats.map(s => s.name),
       ['read', 'bash', 'aaa', 'zzz', 'missing'],
     )
-    assert.deepEqual(stats[1], { name: 'bash', calls: 2, ms: 200, unknown: 0 })
-    assert.deepEqual(stats[4], { name: 'missing', calls: 2, ms: 25, unknown: 1 }, 'an untimed call counts as unknown, not as time')
+    assert.deepEqual(stats[1], {name: 'bash', calls: 2, ms: 200, unknown: 0})
+    assert.deepEqual(stats[4], {name: 'missing', calls: 2, ms: 25, unknown: 1}, 'an untimed call counts as unknown, not as time')
   })
 })
 
 describe('toolCallTotalsOf', () => {
   test('counts calls, known time, failures and rows without timing', () => {
-    const totals = toolCallTotalsOf([row(1, { ms: 100 }), row(2, { ms: undefined, err: true }), row(3, { ms: 50, err: true })])
-    assert.deepEqual(totals, { calls: 3, ms: 150, failed: 2, unknown: 1 })
+    const totals = toolCallTotalsOf([row(1, {ms: 100}), row(2, {ms: undefined, err: true}), row(3, {ms: 50, err: true})])
+    assert.deepEqual(totals, {calls: 3, ms: 150, failed: 2, unknown: 1})
   })
 })

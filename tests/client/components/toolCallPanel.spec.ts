@@ -1,23 +1,23 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
-import { createElement as h } from 'react'
-import { describe, test } from 'vitest'
-import { makeToolCallPanel } from '../../../src/client/components/toolCallPanel'
-import { fmtTime } from '../../../src/client/format'
-import { DICT_EN } from '../../../src/client/i18n'
-import type { RequestRecord, SurfaceNode } from '../../../src/shared/types'
-import { click, fireScroll, makeKit, mount, pinScroll, query, queryAll, settle, text, typeText } from '../helpers/kit'
+import {createElement as h} from 'react'
+import {describe, test} from 'vitest'
+import {makeToolCallPanel} from '../../../src/client/components/toolCallPanel'
+import {fmtTime} from '../../../src/client/format'
+import {DICT_EN} from '../../../src/client/i18n'
+import type {RequestRecord, SurfaceNode} from '../../../src/shared/types'
+import {click, fireScroll, makeKit, mount, pinScroll, query, queryAll, settle, text, typeText} from '../helpers/kit'
 
 const kit = makeKit()
 const Panel = makeToolCallPanel(kit)
 const T0 = 1_700_000_000_000
 
 function toolNode(seq: number, tool: string | undefined, start: number | undefined, end: number | undefined, err = false): SurfaceNode {
-  return { seq, cat: 'tool', tokens: 1, ...(tool === undefined ? {} : { tool }), ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { time: end }), ...(err ? { err: true } : {}) }
+  return {seq, cat: 'tool', tokens: 1, ...(tool === undefined ? {} : {tool}), ...(start === undefined ? {} : {start}), ...(end === undefined ? {} : {time: end}), ...(err ? {err: true} : {})}
 }
 
 function request(seq: number, turn: number, step: number): RequestRecord {
-  return { seq, time: T0 + seq * 1000, total: 10, system: 0, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, turn, step }
+  return {seq, time: T0 + seq * 1000, total: 10, system: 0, tools: 0, user: 0, inject: 0, assistant: 0, tool: 0, turn, step}
 }
 
 function richNodes(): SurfaceNode[] {
@@ -33,7 +33,7 @@ function richNodes(): SurfaceNode[] {
 
 const richRequests = [request(2, 1, 1), request(8, 2, 1), request(14, 3, 1)]
 
-function rows(m: { container: ParentNode }): string[] {
+function rows(m: {container: ParentNode}): string[] {
   return queryAll(m.container, '.lc-tc-rowbtn').map(row => text(row))
 }
 
@@ -103,7 +103,7 @@ describe('ToolCallPanel — rendering', () => {
   })
 
   test('the sort control orders by newest, slowest and step', async () => {
-    const m = await mount(h(Panel, { nodes: richNodes(), archive: [], requests: richRequests, onLocate: () => {} }))
+    const m = await mount(h(Panel, {nodes: richNodes(), archive: [], requests: richRequests, onLocate: () => {}}))
     try {
       const buttonOf = (label: string): HTMLElement => {
         const found = queryAll(m.container, '.lc-gran-btn').find(b => text(b) === label)
@@ -123,17 +123,17 @@ describe('ToolCallPanel — rendering', () => {
   })
 
   test('an empty session keeps the header total hidden and names the state; failed and loading sessions reserve the lane', async () => {
-    const empty = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'ready' }))
+    const empty = await mount(h(Panel, {nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'ready'}))
     assert.equal(text(query(empty.container, '.lc-card-sub')), '0 calls')
     assert.equal(text(query(empty.container, '.lc-empty')), 'No tool calls in this session')
     assert.equal(queryAll(empty.container, '.lc-tc-rail').length, 0)
     await empty.unmount()
 
-    const loading = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'loading' }))
+    const loading = await mount(h(Panel, {nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'loading'}))
     assert.equal(queryAll(loading.container, '.lc-loading-lane').length, 1)
     await loading.unmount()
 
-    const failed = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed' }))
+    const failed = await mount(h(Panel, {nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed'}))
     assert.equal(text(query(failed.container, '.lc-empty')), DICT_EN['detail.loadFailed'])
     assert.equal(
       queryAll(failed.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']),
@@ -141,7 +141,7 @@ describe('ToolCallPanel — rendering', () => {
     )
     await failed.unmount()
 
-    const retry = await mount(h(Panel, { nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed', onRetry: () => {} }))
+    const retry = await mount(h(Panel, {nodes: [], archive: [], requests: [], onLocate: () => {}, state: 'failed', onRetry: () => {}}))
     assert.ok(
       queryAll(retry.container, 'button').some(b => text(b) === DICT_EN['detail.loadFailed']),
       'a retry button appears when the host offers one',
@@ -150,7 +150,7 @@ describe('ToolCallPanel — rendering', () => {
   })
 
   test('a partial history notes the loaded share and an unknown duration marks the total as a lower bound', async () => {
-    const m = await mount(h(Panel, { nodes: richNodes(), archive: [], requests: richRequests, partial: true, onLocate: () => {} }))
+    const m = await mount(h(Panel, {nodes: richNodes(), archive: [], requests: richRequests, partial: true, onLocate: () => {}}))
     try {
       assert.equal(text(query(m.container, '.lc-tc-partial')), 'Loading the full history (6 calls shown)…')
       assert.ok(text(query(m.container, '.lc-card-sub')).includes('≈20.6s total'))
@@ -158,7 +158,7 @@ describe('ToolCallPanel — rendering', () => {
     } finally {
       await m.unmount()
     }
-    const complete = await mount(h(Panel, { nodes: richNodes().filter(node => node.start !== undefined), archive: [], requests: richRequests, onLocate: () => {} }))
+    const complete = await mount(h(Panel, {nodes: richNodes().filter(node => node.start !== undefined), archive: [], requests: richRequests, onLocate: () => {}}))
     assert.equal(queryAll(complete.container, '.lc-tc-partial').length, 0)
     assert.equal(query(complete.container, '.lc-card-sub').getAttribute('title'), null)
     await complete.unmount()
@@ -166,7 +166,7 @@ describe('ToolCallPanel — rendering', () => {
 })
 
 test('a tool with an untimed call marks its rail figure as a lower bound', async () => {
-  const m = await mount(h(Panel, { nodes: [toolNode(3, 'bash', T0, T0 + 2000), toolNode(6, 'bash', undefined, undefined)], archive: [], requests: [], onLocate: () => {} }))
+  const m = await mount(h(Panel, {nodes: [toolNode(3, 'bash', T0, T0 + 2000), toolNode(6, 'bash', undefined, undefined)], archive: [], requests: [], onLocate: () => {}}))
   try {
     assert.equal(text(query(m.container, '.lc-tc-ms')), '≈2.0s')
     assert.ok(query(m.container, '.lc-tc-tool').getAttribute('title')?.includes('≈2.0s'))
@@ -177,8 +177,8 @@ test('a tool with an untimed call marks its rail figure as a lower bound', async
 
 describe('ToolCallPanel — row windowing', () => {
   test('a long log renders a bounded window with truthful pads and keeps scrolling', async () => {
-    const nodes = Array.from({ length: 200 }, (_, index) => toolNode(index + 1, 'bash', T0 + index * 100, T0 + index * 100 + 50))
-    const m = await mount(h(Panel, { nodes, archive: [], requests: [], onLocate: () => {} }))
+    const nodes = Array.from({length: 200}, (_, index) => toolNode(index + 1, 'bash', T0 + index * 100, T0 + index * 100 + 50))
+    const m = await mount(h(Panel, {nodes, archive: [], requests: [], onLocate: () => {}}))
     try {
       const list = query(m.container, '.lc-tc-list')
       assert.ok(queryAll(m.container, '.lc-tc-rowbtn').length < 200, 'a bounded first paint')

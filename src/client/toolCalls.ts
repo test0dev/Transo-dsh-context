@@ -1,4 +1,4 @@
-import type { RequestRecord, SurfaceNode } from '../shared/types'
+import type {RequestRecord, SurfaceNode} from '../shared/types'
 
 export interface ToolCallRow {
   seq: number
@@ -43,7 +43,7 @@ function stepMarksOf(requests: readonly RequestRecord[]): StepMark[] {
   const marks: StepMark[] = []
   for (const request of requests) {
     if (!finiteOf(request.turn) || !finiteOf(request.step)) continue
-    marks.push({ seq: request.seq, turn: request.turn, step: request.step })
+    marks.push({seq: request.seq, turn: request.turn, step: request.step})
   }
   return marks.sort((a, b) => a.seq - b.seq)
 }
@@ -70,10 +70,10 @@ export function toolCallRowsOf(nodes: readonly SurfaceNode[], archive: readonly 
     rows.push({
       seq: node.seq,
       tool: typeof node.tool === 'string' && node.tool !== '' ? node.tool : '?',
-      ...(start === undefined ? {} : { start }),
-      ...(start !== undefined && end !== undefined && end >= start ? { ms: end - start } : {}),
-      ...(mark === undefined ? {} : { turn: mark.turn, step: mark.step }),
-      ...(node.gone === undefined ? {} : { gone: node.gone }),
+      ...(start === undefined ? {} : {start}),
+      ...(start !== undefined && end !== undefined && end >= start ? {ms: end - start} : {}),
+      ...(mark === undefined ? {} : {turn: mark.turn, step: mark.step}),
+      ...(node.gone === undefined ? {} : {gone: node.gone}),
       err: node.err === true,
     })
   }
@@ -101,7 +101,7 @@ export function toolCallStatsOf(rows: readonly ToolCallRow[]): ToolCallStat[] {
   for (const row of rows) {
     let stat = stats.get(row.tool)
     if (stat === undefined) {
-      stat = { name: row.tool, calls: 0, ms: 0, unknown: 0 }
+      stat = {name: row.tool, calls: 0, ms: 0, unknown: 0}
       stats.set(row.tool, stat)
     }
     stat.calls += 1
@@ -112,7 +112,7 @@ export function toolCallStatsOf(rows: readonly ToolCallRow[]): ToolCallStat[] {
 }
 
 export function toolCallTotalsOf(rows: readonly ToolCallRow[]): ToolCallTotals {
-  const totals: ToolCallTotals = { calls: rows.length, ms: 0, failed: 0, unknown: 0 }
+  const totals: ToolCallTotals = {calls: rows.length, ms: 0, failed: 0, unknown: 0}
   for (const row of rows) {
     if (row.ms === undefined) totals.unknown += 1
     else totals.ms += row.ms
